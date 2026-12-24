@@ -369,21 +369,22 @@ mirar eso primero (`nc -vz -w 5 smtp.protonmail.ch 587`).
 
 Todas están documentadas en `.env.example`. Las que hay que poner en Dokploy para `docker-compose.prod.yml`:
 
-| Variable                                        | Descripción                                                                                  |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `ORIGIN`                                        | `https://scholio.review` (URLs de retorno, cookies)                                          |
-| `BETTER_AUTH_SECRET`                            | Secreto de sesión (`openssl rand -base64 32`)                                                |
-| `POSTGRES_PASSWORD`                             | Contraseña del dueño de la base (`scholio`), la usan las migraciones                         |
-| `APP_DB_PASSWORD`                               | Contraseña del rol de la app (`scholio_app`, con RLS); sin ella no arranca                   |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD`                | Admin con acceso a `/admin`, sembrado al arrancar                                            |
-| `SEILIDE_URL/CLIENT_ID/CLIENT_SECRET`           | «Entrar con Seilide» (opcional: sin las tres no sale el botón)                               |
-| `ORCID_CLIENT_ID/SECRET/REDIRECT_URI/BASE_URL`  | OAuth de ORCID (opcional)                                                                    |
-| `SMTP_HOST/PORT/SECURE/USER/PASS`, `EMAIL_FROM` | Envío de email transaccional                                                                 |
-| `KMS_MASTER_KEY`                                | Cifra las API keys de usuario (BYOK); cambiarla las pierde                                   |
-| `OPENAI_API_KEY`                                | Embeddings (`text-embedding-3-small`) para la búsqueda semántica (opcional: sin ella, vacía) |
-| `SLACK_WEBHOOK_URL`                             | Notificaciones internas (opcional)                                                           |
-| `SENTRY_DSN`                                    | DSN de Sentry en servidor (opcional)                                                         |
-| `PUBLIC_SENTRY_DSN`                             | DSN de Sentry en cliente (opcional; se lee al arrancar, suele ser el mismo que `SENTRY_DSN`) |
+| Variable                                            | Descripción                                                                                          |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `ORIGIN`                                            | `https://scholio.review` (URLs de retorno, cookies)                                                  |
+| `BETTER_AUTH_SECRET`                                | Secreto de sesión (`openssl rand -base64 32`)                                                        |
+| `POSTGRES_PASSWORD`                                 | Contraseña del dueño de la base (`scholio`), la usan las migraciones                                 |
+| `APP_DB_PASSWORD`                                   | Contraseña del rol de la app (`scholio_app`, con RLS); sin ella no arranca                           |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD`                    | Admin con acceso a `/admin`, sembrado al arrancar                                                    |
+| `SEILIDE_URL/CLIENT_ID/CLIENT_SECRET`               | «Entrar con Seilide» (opcional: sin las tres no sale el botón)                                       |
+| `ORCID_CLIENT_ID/SECRET/REDIRECT_URI/BASE_URL`      | OAuth de ORCID (opcional)                                                                            |
+| `SMTP_HOST/PORT/SECURE/USER/PASS`, `EMAIL_FROM`     | Envío de email transaccional                                                                         |
+| `KMS_MASTER_KEY`                                    | Cifra las API keys de usuario (BYOK); cambiarla las pierde                                           |
+| `OPENAI_API_KEY`                                    | Embeddings (`text-embedding-3-small`) para la búsqueda semántica (opcional: sin ella, vacía)         |
+| `SLACK_WEBHOOK_URL`                                 | Notificaciones internas (opcional)                                                                   |
+| `PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Captcha de «Request access» (Cloudflare Turnstile; opcional: sin las dos queda solo el campo trampa) |
+| `SENTRY_DSN`                                        | DSN de Sentry en servidor (opcional)                                                                 |
+| `PUBLIC_SENTRY_DSN`                                 | DSN de Sentry en cliente (opcional; se lee al arrancar, suele ser el mismo que `SENTRY_DSN`)         |
 
 Fijadas en el propio compose, sin tocar en Dokploy: `DATABASE_URL`, `MIGRATION_DATABASE_URL`,
 `APP_DB_USER`, `REDIS_URL`, `TYPST_SERVICE_URL`, `KROKI_URL`, `BODY_SIZE_LIMIT` (`20M`), y

@@ -4,6 +4,8 @@ import type { Actions, PageServerLoad } from './$types';
 import { db } from '$lib/server/db';
 import { waitlist } from '$lib/server/db/schemas/waitlist.schema';
 import { eq } from 'drizzle-orm';
+import { hitRateLimit, RATE_LIMITS } from '$lib/server/rateLimit';
+import { BOT_CHECK_FAILED, checkBot } from '$lib/server/botCheck';
 
 export const load: PageServerLoad = async (event) => {
 	// Si ya tiene profile, no debería estar aquí
@@ -16,11 +18,18 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions: Actions = {
 	joinWaitlist: async (event) => {
+		const { allowed } = await hitRateLimit(RATE_LIMITS.waitlist, event.getClientAddress());
+		if (!allowed) return fail(429, { message: 'Too many attempts. Try again later.' });
+
 		const data = await event.request.formData();
 		const email = data.get('email')?.toString().trim() ?? '';
 		const name = data.get('name')?.toString().trim() ?? '';
 
 		if (!email) return fail(400, { message: 'Email is required.' });
+
+		const botCheck = await checkBot(data);
+		if (botCheck === 'trapped') return { ok: true };
+		if (botCheck === 'failed') return fail(400, { message: BOT_CHECK_FAILED });
 
 		const existing = await db
 			.select({ id: waitlist.id, status: waitlist.status })

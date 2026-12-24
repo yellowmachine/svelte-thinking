@@ -65,25 +65,28 @@ const handleHeaders: Handle = async ({ event, resolve }) => {
 	// Content Security Policy
 	// En dev se relaja para permitir HMR de Vite (ws:// y eval)
 	const sentryIngest = 'https://*.ingest.de.sentry.io https://*.sentry.io';
+	const turnstile = 'https://challenges.cloudflare.com'; // captcha (BotCheck.svelte)
 	const csp = dev
 		? [
 				"default-src 'self'",
-				"script-src 'self' 'unsafe-inline' 'unsafe-eval'", // Vite HMR necesita eval
+				`script-src 'self' 'unsafe-inline' 'unsafe-eval' ${turnstile}`, // Vite HMR necesita eval
 				"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
 				"img-src 'self' data: blob: https://upload.wikimedia.org https://www.gravatar.com",
 				"font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net",
 				`connect-src 'self' ws: wss: ${sentryIngest}`, // WebSocket de HMR + Sentry
 				"worker-src 'self' blob:", // 'self' for SW, blob: for Sentry Session Replay
+				`frame-src 'self' ${turnstile}`,
 				"frame-ancestors 'none'"
 			].join('; ')
 		: [
 				"default-src 'self'",
-				"script-src 'self' 'unsafe-inline'", // SvelteKit necesita inline scripts para hydration
+				`script-src 'self' 'unsafe-inline' ${turnstile}`, // SvelteKit necesita inline scripts para hydration
 				"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
 				"img-src 'self' data: blob: https://upload.wikimedia.org https://www.gravatar.com",
 				"font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net",
 				`connect-src 'self' ${sentryIngest}`,
 				"worker-src 'self' blob:", // 'self' for SW, blob: for Sentry Session Replay
+				`frame-src 'self' ${turnstile}`,
 				"frame-ancestors 'none'"
 			].join('; ');
 
