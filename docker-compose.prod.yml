@@ -54,6 +54,9 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       # Notifications
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      # Captcha de los formularios públicos (Cloudflare Turnstile): hacen falta las dos
+      PUBLIC_TURNSTILE_SITE_KEY: ${PUBLIC_TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       # Observability
       SENTRY_DSN: ${SENTRY_DSN:-}
       PUBLIC_SENTRY_DSN: ${PUBLIC_SENTRY_DSN:-}

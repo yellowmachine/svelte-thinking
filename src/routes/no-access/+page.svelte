@@ -2,6 +2,7 @@
 	import type { PageData, ActionData } from './$types';
 
 	import { resolve } from '$app/paths';
+	import BotCheck from '$lib/components/ui/BotCheck.svelte';
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 </script>
 
@@ -63,6 +64,7 @@
 							class="w-full rounded-md border border-paper-border bg-paper px-3 py-2 font-sans text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent"
 						/>
 					</div>
+					<BotCheck />
 					<button
 						type="submit"
 						class="w-full rounded-md bg-accent px-4 py-2.5 font-sans text-sm font-semibold text-white transition-opacity hover:opacity-90"
