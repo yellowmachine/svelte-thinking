@@ -6,7 +6,10 @@
 	import type { ActionData, PageData } from './$types';
 	import Acknowledgements from '$lib/components/landing/Acknowledgements.svelte';
 	import { resolve } from '$app/paths';
+	import BotCheck from '$lib/components/ui/BotCheck.svelte';
 	let { form, data }: { form: ActionData; data: PageData } = $props();
+
+	let botCheck = $state<BotCheck>();
 
 	const acknowledgedPeople = [
 		{
@@ -626,7 +629,16 @@ for the study design.</code
 					</p>
 				</div>
 			{:else}
-				<form method="POST" action="?/joinWaitlist" use:enhance class="mt-8">
+				<form
+					method="POST"
+					action="?/joinWaitlist"
+					use:enhance={() =>
+						async ({ update }) => {
+							await update();
+							botCheck?.reset();
+						}}
+					class="mt-8"
+				>
 					<div class="flex flex-col gap-3">
 						<input
 							type="text"
@@ -648,6 +660,8 @@ for the study design.</code
 							rows="3"
 							class="resize-none rounded-lg border border-paper-border bg-paper px-4 py-3 font-sans text-sm text-ink placeholder:text-ink-faint focus:border-accent focus:outline-none"
 						></textarea>
+
+						<BotCheck bind:this={botCheck} />
 
 						{#if form?.error}
 							<p class="font-sans text-sm text-danger">{form.error}</p>

@@ -8,6 +8,7 @@ import { notifySlack } from '$lib/server/slack';
 import { cacheGet, cacheSet } from '$lib/server/cache';
 import { sendWaitlistWelcomeEmail } from '$lib/server/email';
 import { hitRateLimit, RATE_LIMITS } from '$lib/server/rateLimit';
+import { BOT_CHECK_FAILED, checkBot } from '$lib/server/botCheck';
 
 const USER_COUNT_KEY = 'scholio:stats:user_count';
 const USER_COUNT_TTL = 15 * 60; // 15 min
@@ -40,6 +41,10 @@ export const actions: Actions = {
 
 		if (!email || !name) return fail(400, { error: 'Name and email are required.' });
 		if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(400, { error: 'Invalid email.' });
+
+		const botCheck = await checkBot(data);
+		if (botCheck === 'trapped') return { success: true, email };
+		if (botCheck === 'failed') return fail(400, { error: BOT_CHECK_FAILED });
 
 		const existing = await db
 			.select({ id: waitlist.id, status: waitlist.status })
