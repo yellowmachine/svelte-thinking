@@ -19,7 +19,7 @@ import { canCreateDocument } from '$lib/domain/permissions';
 import { decryptSecret } from '$lib/server/kms';
 import { type AiTask, parseTaskConfig } from './aiConfig';
 import { getDefaultModelId } from '$lib/server/openrouter';
-import { isSvgDiagram, sanitizeSvg } from '$lib/utils/svgDiagram';
+import { diagramProblem, SVG_RULES } from '$lib/server/diagramRules';
 import {
 	addUsage,
 	logUsage,
@@ -93,7 +93,7 @@ export type PendingEditorAction =
 // Error helper
 // ---------------------------------------------------------------------------
 
-async function throwProviderError(res: Response): Promise<never> {
+export async function throwProviderError(res: Response): Promise<never> {
 	const providerLabel = 'OpenRouter';
 	let message: string;
 	try {
@@ -1290,12 +1290,10 @@ Choose the format when you create a diagram, and keep the current one when you m
 - SVG, when position, geometry or stroke shape carries meaning: schemes, geometric figures, physical setups, wavy arrows.
 
 SVG rules:
-- One <svg> root with a viewBox. No scripts, external resources, <use>, <symbol>, <image> or <foreignObject>.
-- Every label is a <text> element, never drawn as paths. Every arrow has its own visible arrowhead.
-- Clean strokes: true circles, straight lines, smooth curves.
+${SVG_RULES}
 - When modifying, change only what was asked and leave the rest of the code as it is. Moving an element also moves its label and the ends of its arrows.`;
 
-const MAX_DIAGRAM_TOKENS = 8000;
+export const MAX_DIAGRAM_TOKENS = 8000;
 
 const EDITOR_SYSTEM_PROMPT = `You are Scholio's document editor assistant. Your role is to help the user edit and improve the document they are currently working on.
 
@@ -1716,18 +1714,6 @@ export async function runAgentLoopSSE(
 		code: 'INTERNAL_SERVER_ERROR',
 		message: 'The agent could not complete the response within the maximum number of steps.'
 	});
-}
-
-/** What stops this code from being proposed, or null. Mermaid is checked by the preview, in the browser. */
-function diagramProblem(code: string): string | null {
-	if (!code) return 'the code is empty or was cut off.';
-	if (!isSvgDiagram(code)) return null;
-	try {
-		sanitizeSvg(code);
-		return null;
-	} catch (e) {
-		return e instanceof Error ? e.message : String(e);
-	}
 }
 
 export async function runEditorAgentLoopSSE(

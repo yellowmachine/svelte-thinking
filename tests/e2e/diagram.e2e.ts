@@ -137,3 +137,122 @@ test.describe('Diagramas SVG', () => {
 		await expect(page.locator('.diagram-embed img.svg-diagram').first()).toBeVisible();
 	});
 });
+
+/** Una foto grande, como las del móvil, creada en el navegador. */
+async function bigPhoto(page: Page) {
+	const base64 = await page.evaluate(() => {
+		const canvas = document.createElement('canvas');
+		canvas.width = 3000;
+		canvas.height = 4000;
+		const ctx = canvas.getContext('2d')!;
+		ctx.fillStyle = '#ddd';
+		ctx.fillRect(0, 0, 3000, 4000);
+		ctx.strokeRect(500, 500, 1000, 1000);
+		return canvas.toDataURL('image/png').split(',')[1];
+	});
+	return { name: 'dibujo.png', mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') };
+}
+
+/** Alto y ancho de un JPEG, de su cabecera SOF0. */
+function jpegSize(body: Buffer) {
+	const sof = body.indexOf(Buffer.from([0xff, 0xc0]));
+	return [body.readUInt16BE(sof + 5), body.readUInt16BE(sof + 7)];
+}
+
+const photoAnswer = (code: string) => ({
+	json: { code, doubts: ['¿p o q?'], missingLabels: ['Z'] }
+});
+
+test.describe('Diagrama desde una foto', () => {
+	test.beforeAll(prepareUser);
+
+	test('en el ordenador: reduce la foto, corrige un Mermaid roto y aplica el resultado', async ({
+		page
+	}) => {
+		await loginAsTestUser(page);
+		const { url } = await createDoc(page, 'diagram', 'Foto', 'graph TD\n  A --> B');
+		const requests: Buffer[] = [];
+		await page.route('**/diagram-photo', (route) => {
+			requests.push(route.request().postDataBuffer()!);
+			return route.fulfill(photoAnswer(requests.length === 1 ? 'graph TD\n  A--' : SVG));
+		});
+		await page.goto(url);
+		await page.waitForLoadState('networkidle');
+		await expect(page.getByRole('button', { name: 'Start from a photo' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Take a photo' })).toBeHidden();
+
+		await page
+			.getByLabel('Choose a photo of a diagram')
+			.last()
+			.setInputFiles(await bigPhoto(page));
+		const dialog = page.getByRole('dialog', { name: 'Diagram from a photo' });
+		await expect(dialog.locator('img.svg-diagram')).toBeVisible({ timeout: 15_000 });
+		await expect(dialog.getByText('¿p o q?')).toBeVisible();
+		await expect(dialog.getByText('These labels may be missing: Z')).toBeVisible();
+		expect(requests).toHaveLength(2);
+		expect(jpegSize(requests[0])).toEqual([1600, 1200]);
+		expect(requests[1].toString('latin1')).toContain('name="problem"');
+
+		await dialog.getByRole('button', { name: 'Use this diagram' }).click();
+		await expect(dialog).toBeHidden();
+		await expect(page.locator('.cm-content')).toContainText('<svg viewBox="0 0 300 200">');
+	});
+
+	test('en el móvil: ofrece la cámara, guarda solo y aguanta el giro', async ({ browser }) => {
+		const context = await browser.newContext({
+			viewport: { width: 390, height: 844 },
+			hasTouch: true,
+			isMobile: true
+		});
+		const page = await context.newPage();
+		await loginAsTestUser(page);
+		const { url } = await createDoc(page, 'diagram', 'Foto móvil', 'graph TD\n  A --> B');
+		await page.route('**/diagram-photo', (route) => route.fulfill(photoAnswer(SVG)));
+		await page.goto(url);
+		await page.waitForLoadState('networkidle');
+
+		const chooser = page.waitForEvent('filechooser');
+		await page.getByRole('button', { name: 'Take a photo' }).tap();
+		expect(await (await chooser).element().getAttribute('capture')).toBe('environment');
+		await (await chooser).setFiles(await bigPhoto(page));
+
+		const dialog = page.getByRole('dialog', { name: 'Diagram from a photo' });
+		await expect(dialog.locator('img.svg-diagram')).toBeVisible({ timeout: 15_000 });
+		await page.setViewportSize({ width: 844, height: 390 });
+		await expect(dialog.locator('img.svg-diagram')).toBeVisible();
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.screenshot({ path: 'test-results/diagram-photo-mobile.png' });
+
+		const saved = page.waitForResponse(/documents\.saveDraft/);
+		await dialog.getByRole('button', { name: 'Use this diagram' }).tap();
+		expect((await saved).ok()).toBe(true);
+		await page.reload();
+		await expect(page.locator('img.svg-diagram:visible').first()).toBeVisible();
+		await context.close();
+	});
+
+	test('el servidor comprueba la sesión, el documento y la foto', async ({ page, playwright }) => {
+		await loginAsTestUser(page);
+		const diagram = await createDoc(page, 'diagram', 'Servidor', 'graph TD\n  A --> B');
+		const notes = await createDoc(page, 'notes', 'No es un diagrama', 'Texto');
+		const jpeg = { name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpeg') };
+		const send = async (url: string, photo = jpeg, request = page.request) => {
+			const res = await request.post(`http://localhost:5175/api${url}/diagram-photo`, {
+				multipart: { photo, language: 'es-ES' },
+				headers: { Origin: 'http://localhost:5175', Accept: 'application/json' },
+				maxRedirects: 0
+			});
+			return { status: res.status(), text: await res.text() };
+		};
+
+		const anonymous = await playwright.request.newContext();
+		expect((await send(diagram.url, jpeg, anonymous)).status).toBe(401);
+		await anonymous.dispose();
+		expect((await send(notes.url)).status).toBe(400);
+		expect((await send(`${diagram.url}x`)).status).toBe(404);
+		expect((await send(diagram.url, { ...jpeg, mimeType: 'image/png' })).status).toBe(400);
+		// Con todo en regla llega hasta la clave de IA, que en estos tests es falsa.
+		const accepted = await send(diagram.url);
+		expect(accepted).toMatchObject({ status: 502, text: expect.stringContaining('decrypting') });
+	});
+});
