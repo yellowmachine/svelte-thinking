@@ -206,9 +206,21 @@ test.describe('Diagrama desde una foto', () => {
 		});
 		const page = await context.newPage();
 		await loginAsTestUser(page);
-		const { url } = await createDoc(page, 'diagram', 'Foto móvil', 'graph TD\n  A --> B');
 		await page.route('**/diagram-photo', (route) => route.fulfill(photoAnswer(SVG)));
-		await page.goto(url);
+
+		// Se crea desde el proyecto, como lo haría el usuario.
+		const projectId = readFileSync(DOC_URL_FILE, 'utf-8').trim().split('/')[2];
+		await page.goto(`/projects/${projectId}`);
+		await page.waitForLoadState('networkidle');
+		// Nada más ancho que la pantalla: el botón quedaría fuera de la vista.
+		expect(await page.locator('main').evaluate((el) => el.scrollWidth)).toBe(390);
+		await page.getByRole('button', { name: '+ New', exact: true }).tap();
+		await expect(page.getByRole('button', { name: /^Article/ })).toBeHidden();
+		await page.getByRole('button', { name: /^Diagram/ }).tap();
+		await page.getByPlaceholder('Document title').fill('Foto móvil');
+		await page.screenshot({ path: 'test-results/mobile-new-document.png' });
+		await page.getByRole('button', { name: 'Create and open' }).tap();
+		await page.waitForURL(/\/documents\//);
 		await page.waitForLoadState('networkidle');
 
 		const chooser = page.waitForEvent('filechooser');

@@ -67,6 +67,8 @@ requisitos, revisión, issues, búsqueda y asistente.
 
 ### Otros
 
+- Versión nueva tras un despliegue: las pestañas abiertas la cargan con el siguiente enlace, o con el
+  botón del aviso (`stores/appUpdate.svelte.ts`). Se prueba con `bun run test:e2e:built`
 - PWA instalable; modo sin conexión solo si la imagen se construye con `ENABLE_SW=true`
 - Un único tour de bienvenida, en el editor (driver.js), que se repite desde `/help#editor`
 - Errores de cliente y servidor en Sentry
