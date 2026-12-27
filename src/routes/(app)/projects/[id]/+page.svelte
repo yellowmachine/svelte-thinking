@@ -204,6 +204,9 @@
 		docFilter.trim() ? privateDocsFiltered : privateDocsFiltered.slice(0, privateDocsLimit)
 	);
 
+	// Phones open every other type read-only, so they only offer these.
+	const PHONE_DOC_TYPES: DocumentType[] = ['notes', 'diagram'];
+
 	const docTypeOptions = [
 		{
 			value: 'paper' as const,
@@ -630,7 +633,8 @@
 		<TextImportModal projectId={data.project.id} onclose={() => (showEpubModal = false)} />
 	{/if}
 
-	<div class="grid gap-8 lg:grid-cols-3">
+	<!-- grid-cols-1: without it, a long document title widens the page past a phone screen -->
+	<div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
 		<!-- Documents section -->
 		<div
 			data-tutorial="project-docs-section"
@@ -638,6 +642,17 @@
 		>
 			<div class="mb-4 flex items-center justify-between">
 				<h2 class="font-serif text-xl font-semibold text-ink">Documents</h2>
+				{#if canEdit}
+					<button
+						onclick={() => {
+							newDocType = 'notes';
+							showCreateDoc = !showCreateDoc;
+						}}
+						class="rounded-md border border-paper-border px-3 py-1.5 font-sans text-sm text-ink-muted transition-colors hover:bg-paper-ui sm:hidden"
+					>
+						+ New
+					</button>
+				{/if}
 				<div class="hidden items-center gap-2 sm:flex">
 					<!-- Sort toggle -->
 					<div class="flex overflow-hidden rounded-md border border-paper-border font-sans text-xs">
@@ -752,8 +767,11 @@
 								<button
 									type="button"
 									onclick={() => (newDocType = opt.value)}
-									class="flex flex-col gap-0.5 rounded-lg border px-3 py-2 text-left transition-colors {newDocType ===
-									opt.value
+									class="flex-col gap-0.5 rounded-lg border px-3 py-2 text-left transition-colors {PHONE_DOC_TYPES.includes(
+										opt.value
+									)
+										? 'flex'
+										: 'hidden sm:flex'} {newDocType === opt.value
 										? 'border-accent bg-accent/5 dark:bg-accent/10'
 										: 'border-paper-border hover:bg-paper-ui'}"
 								>
