@@ -6,6 +6,7 @@
 	import MarkdownEditor from '$lib/components/editor/MarkdownEditor.svelte';
 	import MarkdownPreview from '$lib/components/editor/MarkdownPreview.svelte';
 	import SafeDeleteDialog from '$lib/components/ui/SafeDeleteDialog.svelte';
+	import { appUpdate } from '$lib/stores/appUpdate.svelte';
 	import { trpc } from '$lib/utils/trpc';
 	import type { PageData } from './$types';
 
@@ -210,6 +211,7 @@
 	// Closing the tab is covered by the browser's own prompt; in-app navigation
 	// is paused here and resumed with goto() once the user confirms.
 	let leaveConfirmed = false;
+	$effect(() => appUpdate.protect({ isDirty: () => isDirty }));
 	beforeNavigate((nav) => {
 		if (!isDirty || leaveConfirmed || nav.type === 'leave' || !nav.to) return;
 		nav.cancel();

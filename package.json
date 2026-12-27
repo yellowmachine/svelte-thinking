@@ -20,6 +20,7 @@
 		"test": "bun run test:unit --run && bun run test:e2e",
 		"test:e2e": "playwright test",
 		"test:e2e:ui": "playwright test --ui",
+		"test:e2e:built": "bun run build && playwright test -c playwright.built.config.ts",
 		"test:built": "bash tests/built/run.sh",
 		"test:e2e:full": "bun run db:test:ready && playwright test",
 		"db:test:up": "docker compose -f docker-compose.test.yml up -d --wait",

@@ -1,6 +1,10 @@
 <script lang="ts">
 	import './layout.css';
+	import { untrack } from 'svelte';
+	import { beforeNavigate } from '$app/navigation';
+	import { updated } from '$app/state';
 	import favicon from '$lib/assets/favicon.svg';
+	import { appUpdate } from '$lib/stores/appUpdate.svelte';
 	import { einkStore } from '$lib/stores/eink.svelte';
 	import { onlineStore } from '$lib/stores/online.svelte';
 	import Toaster from '$lib/components/ui/Toaster.svelte';
@@ -8,6 +12,12 @@
 	import NavigationProgress from '$lib/components/ui/NavigationProgress.svelte';
 
 	let { children } = $props();
+
+	beforeNavigate((navigation) => appUpdate.onNavigate(navigation));
+	$effect(() => appUpdate.watch());
+	$effect(() => {
+		if (updated.current) untrack(() => appUpdate.announce());
+	});
 
 	$effect(() => {
 		einkStore.init();

@@ -13,7 +13,9 @@ const fixModuleScript = {
 const config = {
 	kit: {
 		// Bun server (build/index.js), run by the Docker image.
-		adapter: adapter()
+		adapter: adapter(),
+		// Open tabs look for a new version this often; see src/lib/stores/appUpdate.svelte.ts
+		version: { pollInterval: 5 * 60_000 }
 	},
 	vitePlugin: {
 		dynamicCompileOptions: ({ filename }) =>

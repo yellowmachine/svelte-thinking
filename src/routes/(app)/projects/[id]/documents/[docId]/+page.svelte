@@ -10,6 +10,7 @@
 	import TutorialManager from '$lib/components/tutorial/TutorialManager.svelte';
 	import { documentTutorialSteps } from '$lib/tutorials/document';
 	import { beforeNavigate, goto } from '$app/navigation';
+	import { appUpdate } from '$lib/stores/appUpdate.svelte';
 	import { confirmDialog } from '$lib/stores/confirm.svelte';
 	import { focusMode } from '$lib/stores/focusMode.svelte';
 	import EditorPanelRail, { type RailItem } from '$lib/components/editor/EditorPanelRail.svelte';
@@ -1419,6 +1420,9 @@
 	$effect(() => () => {
 		focusMode.on = false;
 	});
+
+	// Guard: loading a new version of the app
+	$effect(() => appUpdate.protect({ isDirty: () => isDirty, save: doSaveDraft }));
 
 	// Guard: tab close / hard refresh
 	$effect(() => {
