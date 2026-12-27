@@ -2,7 +2,8 @@ import type { Page } from '@playwright/test';
 import { generateTotpCode, TEST_USER } from './create-test-user';
 
 export async function loginAsTestUser(page: Page) {
-	await page.goto('/login');
+	// Sin hidratar, el formulario se enviaría como HTML normal (pasa con Vite recién arrancado)
+	await page.goto('/login', { waitUntil: 'networkidle' });
 	await page.fill('input[name="email"]', TEST_USER.email);
 	await page.fill('input[name="password"]', TEST_USER.password);
 	await page.click('button[type="submit"]');

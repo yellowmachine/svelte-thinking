@@ -336,3 +336,9 @@ html.dark .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
 	background: var(--color-accent) !important;
 	color: #fff !important;
 }
+
+/* SVG diagrams (renderDiagramToHtml) carry their own colors, drawn for white paper. */
+html.dark img.svg-diagram {
+	background: #fff;
+	border-radius: 0.375rem;
+}

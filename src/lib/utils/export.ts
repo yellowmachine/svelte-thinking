@@ -189,7 +189,7 @@ ${bibCmd}
 
 // ─── Typst ────────────────────────────────────────────────────────────────────
 
-/** Diagram document uuid → its Mermaid source already rendered to an SVG string. */
+/** Diagram document uuid → its source (Mermaid or SVG) already resolved to an SVG string. */
 export type DiagramSvgMap = Map<string, { svg: string; title: string }>;
 
 function mdToTypst(

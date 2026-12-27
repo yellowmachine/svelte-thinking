@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { renderMermaidToSvg } from '$lib/utils/mermaidRender';
+	import { renderDiagramToHtml } from '$lib/utils/diagramRender';
 
-	let { code = '' }: { code?: string } = $props();
+	let { code = '', compact = false }: { code?: string; compact?: boolean } = $props();
 
 	let container: HTMLDivElement | null = null;
 	let error = $state<string | null>(null);
@@ -9,11 +9,14 @@
 	// Debounce: avoid re-rendering on every keystroke while the user is typing.
 	let renderTimer: ReturnType<typeof setTimeout> | null = null;
 
+	let latest = 0;
+
 	async function render(src: string) {
-		// Mermaid renders into a nested, non-Svelte-managed target rather than
+		const current = ++latest;
+		// The diagram renders into a nested, non-Svelte-managed target rather than
 		// the bind:this container itself, so we don't fight Svelte's own DOM
 		// bookkeeping for that element (svelte/no-dom-manipulating).
-		const target = container?.querySelector<HTMLElement>('[data-mermaid-target]');
+		const target = container?.querySelector<HTMLElement>('[data-diagram-target]');
 		if (!target) return;
 		const trimmed = src.trim();
 		if (!trimmed) {
@@ -22,11 +25,13 @@
 			return;
 		}
 		try {
-			const svg = await renderMermaidToSvg(trimmed);
+			const html = await renderDiagramToHtml(trimmed);
 			// The source may have changed while we were awaiting the render.
-			target.innerHTML = svg;
+			if (current !== latest) return;
+			target.innerHTML = html;
 			error = null;
 		} catch (e) {
+			if (current !== latest) return;
 			error = e instanceof Error ? e.message : String(e);
 		}
 	}
@@ -41,9 +46,12 @@
 	});
 </script>
 
-<div class="flex h-full flex-col items-center justify-center overflow-auto p-6">
-	<div bind:this={container} class="mermaid-preview-container max-w-full">
-		<div data-mermaid-target></div>
+<div
+	class="flex h-full flex-col items-center justify-center overflow-auto {compact ? 'p-2' : 'p-6'}"
+	class:compact
+>
+	<div bind:this={container} class="diagram-preview-container max-w-full">
+		<div data-diagram-target></div>
 	</div>
 	{#if error}
 		<div
@@ -55,8 +63,11 @@
 </div>
 
 <style>
-	.mermaid-preview-container :global(svg) {
+	.diagram-preview-container :global(:is(svg, img)) {
 		max-width: 100%;
 		height: auto;
+	}
+	.compact .diagram-preview-container :global(:is(svg, img)) {
+		max-height: 16rem;
 	}
 </style>

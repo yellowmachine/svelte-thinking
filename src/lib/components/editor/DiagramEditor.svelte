@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Lightweight plain-text CodeMirror editor for Mermaid source. Deliberately
+	// Lightweight plain-text CodeMirror editor for diagram source (Mermaid or SVG). Deliberately
 	// does not share MarkdownEditor's extension bundle (markdown lang mode,
 	// citations, comments, mentions) — none of that applies to diagram code.
 	import { onMount, onDestroy } from 'svelte';

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Check from '@lucide/svelte/icons/check';
+	import DiagramPreview from '$lib/components/editor/DiagramPreview.svelte';
 	import type { PendingEditorAction } from '$lib/server/trpc/routers/ai';
 
 	type Props = {
@@ -107,10 +108,8 @@
 					</p>
 				</div>
 			{:else if status === 'idle' && action.type === 'set_diagram_code'}
-				<div class="mt-2.5 rounded-lg bg-success-bg px-2.5 py-2">
-					<p class="font-mono text-xs leading-relaxed whitespace-pre-wrap text-success">
-						{truncate(diagramCode)}
-					</p>
+				<div class="mt-2.5 rounded-lg border border-paper-border bg-paper">
+					<DiagramPreview code={diagramCode} compact />
 				</div>
 			{/if}
 		</div>

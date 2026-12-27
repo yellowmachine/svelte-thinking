@@ -19,6 +19,7 @@ import { canCreateDocument } from '$lib/domain/permissions';
 import { decryptSecret } from '$lib/server/kms';
 import { type AiTask, parseTaskConfig } from './aiConfig';
 import { getDefaultModelId } from '$lib/server/openrouter';
+import { diagramProblem, SVG_RULES } from '$lib/server/diagramRules';
 import {
 	addUsage,
 	logUsage,
@@ -92,7 +93,7 @@ export type PendingEditorAction =
 // Error helper
 // ---------------------------------------------------------------------------
 
-async function throwProviderError(res: Response): Promise<never> {
+export async function throwProviderError(res: Response): Promise<never> {
 	const providerLabel = 'OpenRouter';
 	let message: string;
 	try {
@@ -1174,14 +1175,14 @@ const EDITOR_TOOLS = [
 		function: {
 			name: 'set_diagram_code',
 			description:
-				'Propose a full replacement of the Mermaid diagram source code. Use this whenever the ' +
+				'Propose a full replacement of the diagram source code (Mermaid or SVG). Use this whenever the ' +
 				'user asks to create, modify, fix, or extend the diagram — always send the complete new ' +
-				'Mermaid code, not a partial fragment or diff. The user will see a preview of the new ' +
+				'code, not a partial fragment or diff. The user will see a preview of the new ' +
 				'diagram and can accept or reject it before it replaces the current code.',
 			parameters: {
 				type: 'object',
 				properties: {
-					code: { type: 'string', description: 'Complete Mermaid diagram source code' },
+					code: { type: 'string', description: 'Complete diagram source code, Mermaid or SVG' },
 					explanation: {
 						type: 'string',
 						description: 'One-sentence description of what changed or was created'
@@ -1278,6 +1279,21 @@ const BOOK_TOOL = {
 		}
 	}
 };
+
+// Added to the editor prompt when the open document is a diagram.
+const DIAGRAM_DOCUMENT_PROMPT = `## This document is a diagram
+
+Its whole content is the source of one diagram, in Mermaid or in SVG. Change it only with set_diagram_code, never with replace_text or insert_after, and never wrap the code in a Markdown fence.
+
+Choose the format when you create a diagram, and keep the current one when you modify it unless the user asks otherwise or it cannot express the request:
+- Mermaid, when only the connections matter: flowcharts, sequence, state, ER, Gantt, mind maps.
+- SVG, when position, geometry or stroke shape carries meaning: schemes, geometric figures, physical setups, wavy arrows.
+
+SVG rules:
+${SVG_RULES}
+- When modifying, change only what was asked and leave the rest of the code as it is. Moving an element also moves its label and the ends of its arrows.`;
+
+export const MAX_DIAGRAM_TOKENS = 8000;
 
 const EDITOR_SYSTEM_PROMPT = `You are Scholio's document editor assistant. Your role is to help the user edit and improve the document they are currently working on.
 
@@ -1438,6 +1454,7 @@ type EditorToolContext = {
 	withRLS: WithRLS;
 	projectId: string;
 	documentId: string;
+	documentType?: string;
 	/** The spell/grammar checks' calls: their own model and key, so their own usage rows. */
 	onUsage?: (model: string, task: 'spell' | 'grammar', usage: Usage) => void;
 };
@@ -1716,9 +1733,13 @@ export async function runEditorAgentLoopSSE(
 	usage: Usage;
 }> {
 	const isBook = !documentContent;
+	const isDiagram = toolCtx.documentType === 'diagram';
+	const basePrompt = isDiagram
+		? `${EDITOR_SYSTEM_PROMPT}\n\n${DIAGRAM_DOCUMENT_PROMPT}`
+		: EDITOR_SYSTEM_PROMPT;
 	const systemPrompt = isBook
-		? `${EDITOR_SYSTEM_PROMPT}\n\n---\n\n## Document: "${documentTitle}"\n\nThis document is an imported book. You do not have direct access to its full content. Use the search_in_book tool to find relevant passages before answering the user's question.`
-		: `${EDITOR_SYSTEM_PROMPT}\n\n---\n\n## Document: "${documentTitle}"\n\n${documentContent}`;
+		? `${basePrompt}\n\n---\n\n## Document: "${documentTitle}"\n\nThis document is an imported book. You do not have direct access to its full content. Use the search_in_book tool to find relevant passages before answering the user's question.`
+		: `${basePrompt}\n\n---\n\n## Document: "${documentTitle}"\n\n${documentContent}`;
 	const activeTools = isBook ? ([...EDITOR_TOOLS, BOOK_TOOL] as const) : EDITOR_TOOLS;
 	const messages: OAMessage[] = [
 		...history.map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content })),
@@ -1739,7 +1760,7 @@ export async function runEditorAgentLoopSSE(
 			extraHeaders,
 			{
 				model,
-				max_tokens: 2048,
+				max_tokens: isDiagram ? MAX_DIAGRAM_TOKENS : 2048,
 				messages: [{ role: 'system', content: systemPrompt }, ...messages],
 				tools: activeTools,
 				tool_choice: 'auto',
@@ -1804,9 +1825,18 @@ export async function runEditorAgentLoopSSE(
 						};
 					}
 					if (tc.function.name === 'set_diagram_code') {
+						const code = typeof args.code === 'string' ? args.code.trim() : '';
+						const problem = diagramProblem(code);
+						if (problem) {
+							return {
+								role: 'tool' as const,
+								tool_call_id: tc.id,
+								content: `Not proposed: ${problem} Fix it and call set_diagram_code again.`
+							};
+						}
 						pendingEditorActions.push({
 							type: 'set_diagram_code',
-							code: (args.code as string) ?? '',
+							code,
 							explanation: (args.explanation as string) ?? ''
 						});
 						return {

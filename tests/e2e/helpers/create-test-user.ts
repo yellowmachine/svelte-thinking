@@ -1,4 +1,5 @@
 import postgres from 'postgres';
+import { approveEmail } from './approve-email';
 import * as OTPAuth from 'otpauth';
 import { writeFileSync, readFileSync } from 'fs';
 import { join } from 'path';
@@ -29,6 +30,8 @@ function headers(extra: Record<string, string> = {}) {
  * Idempotente: si el usuario ya tiene 2FA activado, solo renueva el secreto en memoria.
  */
 export async function createTestUser() {
+	await approveEmail(TEST_USER.email);
+
 	// 1. Registrar
 	const signupRes = await fetch(`${BASE_URL}/api/auth/sign-up/email`, {
 		method: 'POST',

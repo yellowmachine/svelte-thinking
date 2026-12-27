@@ -9,7 +9,8 @@ export type AiTask =
 	| 'spell'
 	| 'grammar'
 	| 'summary'
-	| 'moderate';
+	| 'moderate'
+	| 'diagram-photo';
 
 export interface TaskConfig {
 	keyId: string;
@@ -87,6 +88,13 @@ export const AI_TASKS: {
 		description: 'Optional pre-check that flags spam/abuse on comments to your blog posts',
 		hint: 'Only flags for your review — never auto-approves or auto-blocks. A fast, cheap model like Haiku is plenty.',
 		defaultFamily: 'claude-haiku'
+	},
+	{
+		id: 'diagram-photo',
+		label: 'Diagram from a photo',
+		description: 'Turn a photo of a hand-drawn diagram into an editable one',
+		hint: 'Needs a model that can see images. Claude Sonnet reads handwriting and small labels well; smaller models tend to miss some.',
+		defaultFamily: 'claude-sonnet'
 	}
 ];
 
@@ -175,7 +183,7 @@ export const MODEL_FAMILIES: { key: string; pattern: RegExp; label: string; shor
 export const MODEL_RECOMMENDATIONS: Record<string, AiTask[]> = {
 	'claude-fable': ['agent', 'draft'],
 	'claude-opus': ['agent', 'draft'],
-	'claude-sonnet': ['agent', 'draft', 'review'],
+	'claude-sonnet': ['agent', 'draft', 'review', 'diagram-photo'],
 	'claude-haiku': ['bibliography', 'spell', 'grammar', 'summary', 'moderate'],
 	'gemini-pro': ['draft', 'review'],
 	'gemini-flash': ['requirements', 'summary'],
