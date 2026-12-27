@@ -239,7 +239,7 @@
 		{
 			value: 'diagram' as const,
 			label: 'Diagram',
-			description: 'A Mermaid diagram with a dedicated code + preview + AI editor.'
+			description: 'A Mermaid or SVG diagram with a dedicated code + preview + AI editor.'
 		}
 	];
 

@@ -21,6 +21,7 @@
 	} from '$lib/utils/wikilinks';
 	import { extractEpigraphsForProcessing, restoreEpigraphs } from '$lib/utils/epigraphs';
 	import { renderMermaidToSvg } from '$lib/utils/mermaidRender';
+	import { renderDiagramToHtml } from '$lib/utils/diagramRender';
 	import { extractCallouts, restoreCallouts } from '$lib/utils/callouts';
 	import { einkStore } from '$lib/stores/eink.svelte';
 	import { untrack } from 'svelte';
@@ -160,8 +161,8 @@
 	}
 
 	// ── Diagram embed extractor ──────────────────────────────────────────────
-	// Handles [[diagram:uuid|Title]] — an embed of another document's Mermaid
-	// content (as opposed to ```mermaid fenced blocks, which live inline).
+	// Handles [[diagram:uuid|Title]] — an embed of another document's diagram,
+	// Mermaid or SVG (as opposed to ```mermaid fenced blocks, which live inline).
 
 	function extractDiagramEmbeds(src: string): {
 		processed: string;
@@ -179,7 +180,7 @@
 		return { processed, embeds };
 	}
 
-	// Cache rendered SVGs by source document id so the same diagram referenced
+	// Cache rendered diagrams by source document id so the same diagram referenced
 	// more than once (or re-rendered on an unrelated reactive update) doesn't
 	// re-fetch/re-render every time.
 	const diagramEmbedCache = new SvelteMap<string, string>();
@@ -191,13 +192,13 @@
 			const el = container.querySelector(`[data-diagram-embed-id="${id}"]`);
 			if (!el) continue;
 			try {
-				let svg = diagramEmbedCache.get(docId);
-				if (!svg) {
+				let html = diagramEmbedCache.get(docId);
+				if (!html) {
 					const doc = await trpc.documents.withContent.query(docId);
-					svg = await renderMermaidToSvg(doc.content);
-					diagramEmbedCache.set(docId, svg);
+					html = await renderDiagramToHtml(doc.content);
+					diagramEmbedCache.set(docId, html);
 				}
-				el.innerHTML = svg;
+				el.innerHTML = html;
 			} catch {
 				el.textContent = `Couldn't load the diagram "${title}"`;
 			}

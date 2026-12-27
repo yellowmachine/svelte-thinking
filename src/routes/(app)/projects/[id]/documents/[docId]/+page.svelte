@@ -30,7 +30,9 @@
 	import MarkdownEditor from '$lib/components/editor/MarkdownEditor.svelte';
 	import MarkdownPreview from '$lib/components/editor/MarkdownPreview.svelte';
 	import DiagramWorkspace from '$lib/components/editor/DiagramWorkspace.svelte';
-	import MermaidPreview from '$lib/components/editor/MermaidPreview.svelte';
+	import DiagramPreview from '$lib/components/editor/DiagramPreview.svelte';
+	import DiagramPhotoButtons from '$lib/components/editor/DiagramPhotoButtons.svelte';
+	import DiagramPhotoDialog from '$lib/components/editor/DiagramPhotoDialog.svelte';
 	import AiEditorPanel from '$lib/components/ai/AiEditorPanel.svelte';
 	import AnnotationsPanel from '$lib/components/editor/AnnotationsPanel.svelte';
 	import BibliographyPanel from '$lib/components/editor/BibliographyPanel.svelte';
@@ -363,6 +365,14 @@
 	let refsLoaded = $state(false);
 	let showCitePicker = $state(false);
 	let showDiagramPicker = $state(false);
+	let diagramPhoto = $state<File | null>(null);
+
+	function useDiagramFromPhoto(code: string) {
+		diagramPhoto = null;
+		handleDocChange(code);
+		// The phone view has no save button.
+		doSaveDraft();
+	}
 	let showCiteStyleMenu = $state(false);
 	let citeStyleMenuPos = $state({ top: 0, left: 0 });
 	let editorEl: {
@@ -1508,12 +1518,25 @@
 					<span translate="no" class="truncate font-sans text-sm font-medium text-ink"
 						>{data.document.title}</span
 					>
+					{#if data.document.type === 'diagram'}
+						<span
+							class="ml-auto shrink-0 font-sans text-xs {saveStatus === 'error'
+								? 'text-danger'
+								: 'text-ink-faint'}">{saveStatusLabel()}</span
+						>
+						{#if saveStatus === 'error' && isDirty}
+							<button onclick={doSaveDraft} class="font-sans text-xs text-accent-ink">Retry</button>
+						{/if}
+					{/if}
 				</div>
 				<div class="pb-safe flex-1 overflow-y-auto px-4 py-6">
 					{#if !content.trim()}
 						<p class="font-sans text-sm text-ink-faint">Empty document.</p>
 					{:else if data.document.type === 'diagram'}
-						<MermaidPreview code={content} />
+						{#if canWrite && hasAiKey}
+							<DiagramPhotoButtons onphoto={(file) => (diagramPhoto = file)} />
+						{/if}
+						<DiagramPreview code={content} />
 					{:else}
 						<MarkdownPreview {content} projectId={data.document.projectId} docMap={docMap()} />
 					{/if}
@@ -2323,6 +2346,7 @@
 						bind:value={content}
 						readonly={!canWrite}
 						ondocchange={handleDocChange}
+						onphoto={canWrite && hasAiKey ? (file) => (diagramPhoto = file) : undefined}
 					/>
 				</div>
 			{:else if viewMode === 'split'}
@@ -3003,6 +3027,17 @@
 		/>
 	{/if}
 {/key}
+
+<!-- One dialog for the phone and desktop views: turning the phone switches between them. -->
+{#if diagramPhoto}
+	<DiagramPhotoDialog
+		photo={diagramPhoto}
+		projectId={data.document.projectId}
+		documentId={data.document.id}
+		onclose={() => (diagramPhoto = null)}
+		onuse={useDiagramFromPhoto}
+	/>
+{/if}
 
 <!-- ── Writer lost modal ── -->
 {#if writerLostContent !== null}

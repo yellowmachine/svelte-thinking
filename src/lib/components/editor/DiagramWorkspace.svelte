@@ -4,16 +4,20 @@
 	// generic over document content, so diagrams reuse it as-is rather than
 	// duplicating a chat UI here.
 	import DiagramEditor from './DiagramEditor.svelte';
-	import MermaidPreview from './MermaidPreview.svelte';
+	import DiagramPhotoButtons from './DiagramPhotoButtons.svelte';
+	import DiagramPreview from './DiagramPreview.svelte';
 
 	let {
 		value = $bindable(''),
 		readonly = false,
-		ondocchange
+		ondocchange,
+		onphoto
 	}: {
 		value?: string;
 		readonly?: boolean;
 		ondocchange?: (content: string) => void;
+		/** Offers starting from a photo when given. */
+		onphoto?: (file: File) => void;
 	} = $props();
 </script>
 
@@ -21,7 +25,14 @@
 	<div class="flex w-1/2 min-w-0 flex-col overflow-hidden border-r border-paper-border">
 		<DiagramEditor bind:value {readonly} {ondocchange} />
 	</div>
-	<div class="w-1/2 min-w-0 overflow-hidden">
-		<MermaidPreview code={value} />
+	<div class="flex w-1/2 min-w-0 flex-col overflow-hidden">
+		{#if onphoto}
+			<div class="border-b border-paper-border px-4 py-2">
+				<DiagramPhotoButtons {onphoto} />
+			</div>
+		{/if}
+		<div class="min-h-0 flex-1">
+			<DiagramPreview code={value} />
+		</div>
 	</div>
 </div>

@@ -13,6 +13,7 @@ import {
 import { compileToPdf } from '$lib/server/typst';
 import { DIAGRAM_LINK_RE } from '$lib/utils/wikilinks';
 import { renderMermaidToSvgServer } from '$lib/server/kroki';
+import { isSvgDiagram, sanitizeSvg } from '$lib/utils/svgDiagram';
 
 /**
  * Resolves [[diagram:uuid|Title]] tokens referenced in `content` to rendered
@@ -50,7 +51,9 @@ async function resolveDiagramSvgs(event: RequestEvent, content: string): Promise
 		rows.map(async (r) => ({
 			id: r.id,
 			title: r.title,
-			svg: await renderMermaidToSvgServer(r.content)
+			svg: isSvgDiagram(r.content)
+				? sanitizeSvg(r.content)
+				: await renderMermaidToSvgServer(r.content)
 		}))
 	);
 

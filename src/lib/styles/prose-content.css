@@ -207,7 +207,7 @@
 	color: var(--color-ink-muted, #7a6a58);
 }
 
-.prose .diagram-embed svg {
+.prose .diagram-embed :is(svg, img) {
 	display: block;
 	max-width: 100%;
 	height: auto;
