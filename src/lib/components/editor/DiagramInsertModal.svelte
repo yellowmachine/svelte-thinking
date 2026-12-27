@@ -1,7 +1,7 @@
 <script lang="ts">
 	import X from '@lucide/svelte/icons/x';
 	import { trpc } from '$lib/utils/trpc';
-	import { renderMermaidToSvg } from '$lib/utils/mermaidRender';
+	import { renderDiagramToHtml } from '$lib/utils/diagramRender';
 
 	let {
 		docs,
@@ -15,7 +15,7 @@
 
 	let diagramSearch = $state('');
 	let selected = $state<{ id: string; title: string } | null>(null);
-	let previewSvg = $state('');
+	let previewHtml = $state('');
 	let previewError = $state('');
 	let previewLoading = $state(false);
 
@@ -27,12 +27,12 @@
 
 	async function select(doc: { id: string; title: string }) {
 		selected = doc;
-		previewSvg = '';
+		previewHtml = '';
 		previewError = '';
 		previewLoading = true;
 		try {
 			const withContent = await trpc.documents.withContent.query(doc.id);
-			previewSvg = await renderMermaidToSvg(withContent.content);
+			previewHtml = await renderDiagramToHtml(withContent.content);
 		} catch (e) {
 			previewError = `Couldn't preview the diagram: ${e}`;
 		} finally {
@@ -118,9 +118,9 @@
 					{:else if previewError}
 						<p class="font-sans text-sm text-danger">{previewError}</p>
 					{:else}
-						<div class="w-full [&_svg]:h-auto [&_svg]:max-w-full">
+						<div class="w-full [&_img]:h-auto [&_img]:max-w-full [&_svg]:h-auto [&_svg]:max-w-full">
 							<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-							{@html previewSvg}
+							{@html previewHtml}
 						</div>
 					{/if}
 				{/if}

@@ -134,3 +134,46 @@ describe('runEditorAgentLoopSSE: insert_index tool', () => {
 		]);
 	});
 });
+
+describe('runEditorAgentLoopSSE: set_diagram_code tool', () => {
+	const run = () =>
+		runEditorAgentLoopSSE(
+			'Mi diagrama',
+			'graph TD\n A --> B',
+			[],
+			'acerca q a X',
+			'fake-api-key',
+			'anthropic/claude-sonnet-4.6',
+			{
+				spellApiKey: '',
+				spellModel: '',
+				spellLanguage: 'auto',
+				grammarApiKey: '',
+				grammarModel: '',
+				withRLS: noopWithRLS,
+				projectId: 'p1',
+				documentId: 'd1',
+				documentType: 'diagram'
+			},
+			() => {}
+		);
+
+	it('proposes valid SVG, with the diagram instructions in the prompt', async () => {
+		const code = '<svg viewBox="0 0 10 10"><circle r="3"/></svg>';
+		mockOpenRouterToolCallStream('set_diagram_code', { code, explanation: 'x' });
+		const result = await run();
+		expect(result.pendingEditorActions).toEqual([
+			{ type: 'set_diagram_code', code, explanation: 'x' }
+		]);
+		const body = JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string);
+		expect(body.messages[0].content).toContain('This document is a diagram');
+	});
+
+	it.each(['', '<svg viewBox="0 0 10 10"><circle'])(
+		'does not propose empty or broken code (%j)',
+		async (code) => {
+			mockOpenRouterToolCallStream('set_diagram_code', { code, explanation: 'x' });
+			expect((await run()).pendingEditorActions).toEqual([]);
+		}
+	);
+});

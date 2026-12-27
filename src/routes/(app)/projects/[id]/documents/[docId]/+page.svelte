@@ -30,7 +30,7 @@
 	import MarkdownEditor from '$lib/components/editor/MarkdownEditor.svelte';
 	import MarkdownPreview from '$lib/components/editor/MarkdownPreview.svelte';
 	import DiagramWorkspace from '$lib/components/editor/DiagramWorkspace.svelte';
-	import MermaidPreview from '$lib/components/editor/MermaidPreview.svelte';
+	import DiagramPreview from '$lib/components/editor/DiagramPreview.svelte';
 	import AiEditorPanel from '$lib/components/ai/AiEditorPanel.svelte';
 	import AnnotationsPanel from '$lib/components/editor/AnnotationsPanel.svelte';
 	import BibliographyPanel from '$lib/components/editor/BibliographyPanel.svelte';
@@ -1513,7 +1513,7 @@
 					{#if !content.trim()}
 						<p class="font-sans text-sm text-ink-faint">Empty document.</p>
 					{:else if data.document.type === 'diagram'}
-						<MermaidPreview code={content} />
+						<DiagramPreview code={content} />
 					{:else}
 						<MarkdownPreview {content} projectId={data.document.projectId} docMap={docMap()} />
 					{/if}

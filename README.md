@@ -27,7 +27,7 @@ requisitos, revisión, issues, búsqueda y asistente.
 - **Requisitos** — lo que pide la revista o el tribunal; el asistente revisa los documentos contra ellos
 - **Revisión e issues** — hilos de comentarios del proyecto y tareas abiertas
 - **Búsqueda** — semántica (pgvector + embeddings de OpenAI); sin `OPENAI_API_KEY` devuelve vacío
-- **Exportar** — documento a LaTeX, Typst o PDF (servicio Typst; diagramas Mermaid por Kroki), libro
+- **Exportar** — documento a LaTeX, Typst o PDF (servicio Typst; diagramas Mermaid por Kroki, los SVG tal cual), libro
   a partir de varios documentos, y el proyecto entero como zip, que se puede volver a importar
 - **Ficheros** en el S3 propio de cada usuario u organización (Settings → Storage): Scholio no guarda
   ficheros en su servidor

@@ -4,7 +4,7 @@
 	// generic over document content, so diagrams reuse it as-is rather than
 	// duplicating a chat UI here.
 	import DiagramEditor from './DiagramEditor.svelte';
-	import MermaidPreview from './MermaidPreview.svelte';
+	import DiagramPreview from './DiagramPreview.svelte';
 
 	let {
 		value = $bindable(''),
@@ -22,6 +22,6 @@
 		<DiagramEditor bind:value {readonly} {ondocchange} />
 	</div>
 	<div class="w-1/2 min-w-0 overflow-hidden">
-		<MermaidPreview code={value} />
+		<DiagramPreview code={value} />
 	</div>
 </div>

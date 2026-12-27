@@ -129,6 +129,7 @@ export const POST: RequestHandler = async (event) => {
 					withRLS,
 					projectId,
 					documentId,
+					documentType: doc.type,
 					onUsage: (model, task, usage) =>
 						logUsage(withRLS, {
 							orgId: resolvedOrgId,

@@ -1,4 +1,5 @@
 import postgres from 'postgres';
+import { approveEmail } from './approve-email';
 
 const BASE_URL = 'http://localhost:5175';
 const TEST_DB_URL = 'postgres://scholio:scholio_test@localhost:5434/scholio_test';
@@ -17,6 +18,8 @@ function headers() {
  * Crea el usuario colaborador sin 2FA. Idempotente.
  */
 export async function createCollaboratorUser() {
+	await approveEmail(COLLABORATOR_USER.email);
+
 	const res = await fetch(`${BASE_URL}/api/auth/sign-up/email`, {
 		method: 'POST',
 		headers: headers(),
