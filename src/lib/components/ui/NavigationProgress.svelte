@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { navigating } from '$app/state';
+	import { appUpdate } from '$lib/stores/appUpdate.svelte';
 </script>
 
-{#if navigating.to}
+{#if navigating.to || appUpdate.taking}
 	<!-- Starts transparent and fades in after 150 ms (CSS), so fast navigations don't flash a bar. -->
 	<div
 		class="nav-progress-track pointer-events-none fixed inset-x-0 top-0 z-[70] h-0.5 overflow-hidden"
