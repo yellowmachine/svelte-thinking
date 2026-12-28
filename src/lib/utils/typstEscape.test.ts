@@ -60,7 +60,7 @@ describe('markdownToTypst', () => {
 describe('toTypst (single-document export)', () => {
 	it('escapes text, keeps code and drops unknown citations to text', async () => {
 		const { toTypst } = await import('./export');
-		const { typst } = toTypst(
+		const typst = toTypst(
 			'# A #1\n\nMail a@b.com [[@known]] [[@missing]]\n\n```js\nx = "#@"\n```',
 			'Title @ #2',
 			[{ citeKey: 'known', type: 'article', title: 'K', authors: [] } as never]
