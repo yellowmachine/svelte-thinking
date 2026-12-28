@@ -416,7 +416,6 @@ Otras:
 - **Transferencia de propiedad de proyectos** — sin UI ni endpoint
 - **Sugerencias de referencias externas** para el asistente (Semantic Scholar, OpenLibrary); el alta
   por DOI (CrossRef) ya existe
-- **Resolver comentarios ajenos** — el dueño del proyecto no puede: RLS solo deja al autor
 
 ---
 
