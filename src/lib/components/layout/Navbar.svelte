@@ -2,20 +2,10 @@
 	import QuickNoteButton from './QuickNoteButton.svelte';
 	import ThemePicker from './ThemePicker.svelte';
 	import { workspaceStore } from '$lib/stores/workspace.svelte';
-	import { offlineDb } from '$lib/offline.db';
+	import { signOut } from '$lib/utils/signOut';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-
-	async function handleLogout(e: SubmitEvent) {
-		e.preventDefault();
-		try {
-			await offlineDb.delete();
-		} catch {
-			// no-op: ignore errors during offline DB deletion before logout
-		}
-		(e.target as HTMLFormElement).submit();
-	}
 
 	let themeOpen = $state(false);
 	let workspaceOpen = $state(false);
@@ -295,7 +285,7 @@
 				</div>
 			</div>
 
-			<form method="post" action="/logout" onsubmit={handleLogout}>
+			<form method="post" action="/logout" onsubmit={signOut}>
 				<button
 					type="submit"
 					class="rounded-md px-3 py-1.5 font-sans text-sm text-ink-muted transition-colors hover:bg-paper-ui hover:text-ink"

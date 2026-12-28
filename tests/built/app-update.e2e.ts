@@ -72,7 +72,7 @@ test.describe('Versión nueva de la app', () => {
 		await mark(page);
 		await deploy(page);
 		await navLink(page, 'Explore').click();
-		await expect(page.getByText('Leave without saving?')).toBeVisible();
+		await expect(page.getByText('Leave this document?')).toBeVisible();
 		await page.getByRole('button', { name: 'Stay' }).click();
 		expect(await sameLoad(page)).toBe(true);
 		await expect(page.locator('.cm-content')).toContainText('sin guardar');
