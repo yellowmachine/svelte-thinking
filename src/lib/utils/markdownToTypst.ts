@@ -14,10 +14,14 @@
 
 import { replaceCitations } from './citationSyntax';
 import { escapeTypstLine, escapeTypstText, typstCitation } from './typstEscape';
+import { typstDiagramEmbed, typstMermaidBlock, type PdfDiagrams } from './typstDiagrams';
+import { DIAGRAM_LINK_RE } from './wikilinks';
 
 export type MarkdownToTypstOptions = {
 	/** Cite keys present in refs.bib. Others are printed as text instead of breaking the compile. */
 	citeKeys?: Set<string>;
+	/** Drawn beforehand (see $lib/server/pdfDiagrams). Without them, diagrams are left as text. */
+	diagrams?: PdfDiagrams;
 };
 export function markdownToTypst(
 	md: string,
@@ -96,7 +100,12 @@ export function markdownToTypst(
 
 	// ── 1. Protect fenced code blocks ────────────────────────────────────────
 	const codeBlocks: string[] = [];
-	src = src.replace(/^```(\w*)\n([\s\S]*?)^```/gm, (_m, lang, code) => {
+	src = src.replace(/^```(\w*)[ \t]*\n([\s\S]*?)^```/gm, (_m, lang, code) => {
+		const drawn = lang === 'mermaid' && typstMermaidBlock(code, options.diagrams);
+		if (drawn) {
+			codeBlocks.push(drawn);
+			return `%%CB${codeBlocks.length - 1}%%`;
+		}
 		const escaped = code.trimEnd().replace(/\\/g, '\\\\').replace(/`/g, '\\`');
 		const block = lang ? `\`\`\`${lang}\n${escaped}\n\`\`\`` : `\`\`\`\n${escaped}\n\`\`\``;
 		codeBlocks.push(block);
@@ -173,14 +182,11 @@ export function markdownToTypst(
 	// 6b. [[index:persons]] → placeholder resolved in step 8 with collected names
 	src = src.replace(/\[\[index:persons\]\]/g, '%%PERSONS_INDEX%%');
 
-	// 6c. Diagram embeds [[diagram:uuid|Title]] → text placeholder.
-	//     No server-side Mermaid rendering here, so the diagram itself can't be
-	//     embedded in the export — just note where it belongs. Uses the same
-	//     %%PLACEHOLDER%% protection as images/persons so inlineToTypst (step 7)
-	//     doesn't re-escape the generated Typst syntax.
+	// 6c. Diagram embeds [[diagram:uuid|Title]] → figure. A placeholder, as with
+	//     images and persons, so inlineToTypst (step 7) leaves the Typst syntax alone.
 	const diagramPlaceholders: string[] = [];
-	src = src.replace(/\[\[diagram:[a-f0-9-]{36}\|([^\]]+)\]\]/g, (_m, title: string) => {
-		diagramPlaceholders.push(`#quote(block: true)[Diagrama: ${escapeTypstName(title.trim())}]`);
+	src = src.replace(DIAGRAM_LINK_RE, (_m, uuid: string, title: string) => {
+		diagramPlaceholders.push(typstDiagramEmbed(uuid, title, options.diagrams));
 		return `%%DIAG${diagramPlaceholders.length - 1}%%`;
 	});
 

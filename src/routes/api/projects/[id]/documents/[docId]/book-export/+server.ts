@@ -8,6 +8,8 @@ import { userProfile } from '$lib/server/db/schemas/users.schema';
 import { user as authUser } from '$lib/server/db/auth.schema';
 import { buildTypstSource, buildBibFile, compileToPdf } from '$lib/server/typst';
 import { markdownToTypst } from '$lib/utils/markdownToTypst';
+import { drawPdfDiagrams } from '$lib/server/pdfDiagrams';
+import { diagramFiles } from '$lib/utils/typstDiagrams';
 import { reference, projectReference } from '$lib/server/db/schemas/references.schema';
 import type { RefData } from '$lib/utils/export';
 
@@ -151,9 +153,13 @@ export const GET: RequestHandler = async (event) => {
 	// Convert content to Typst sections
 	const imageRegistry = new Map<string, string>();
 	const citeKeys = new Set(refs.map((r) => r.citeKey));
+	const diagrams = await drawPdfDiagrams(event.locals.withRLS, [
+		preamble,
+		...[...chapterData.values()].map((chapter) => chapter.content)
+	]);
 
 	const typstPreamble = preamble
-		? markdownToTypst(preamble, imageRegistry, { citeKeys })
+		? markdownToTypst(preamble, imageRegistry, { citeKeys, diagrams })
 		: undefined;
 
 	const sections = chapterRefs.map((ref) => {
@@ -165,7 +171,7 @@ export const GET: RequestHandler = async (event) => {
 			.replace(/^# [^\n]*\n?/, '');
 		return {
 			title: ref.title,
-			content: markdownToTypst(chapterContent, imageRegistry, { citeKeys }),
+			content: markdownToTypst(chapterContent, imageRegistry, { citeKeys, diagrams }),
 			sectionType: (chapter?.type === 'chapter' ? 'chapter' : 'unnumbered') as
 				| 'chapter'
 				| 'unnumbered'
@@ -193,7 +199,7 @@ export const GET: RequestHandler = async (event) => {
 		const typstSource = buildTypstSource(typstOpts);
 		const images = imageRegistry.size > 0 ? Object.fromEntries(imageRegistry) : undefined;
 		const bibContent = buildBibFile(typstOpts);
-		const files = bibContent ? { 'refs.bib': bibContent } : undefined;
+		const files = { ...(bibContent && { 'refs.bib': bibContent }), ...diagramFiles(diagrams) };
 		pdf = await compileToPdf(typstSource, images, files);
 	} catch (e) {
 		const msg = e instanceof Error ? e.message : 'Error generating PDF';

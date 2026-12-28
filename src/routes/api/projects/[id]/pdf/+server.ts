@@ -2,13 +2,15 @@ import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { eq, asc, inArray } from 'drizzle-orm';
 import { project, projectCollaborator } from '$lib/server/db/schemas/projects.schema';
-import { document } from '$lib/server/db/schemas/documents.schema';
+import { documentTexts } from '$lib/server/documentTexts';
 import { projectRequirement } from '$lib/server/db/schemas/requirements.schema';
 import { reference, projectReference } from '$lib/server/db/schemas/references.schema';
 import { userProfile } from '$lib/server/db/schemas/users.schema';
 import { user as authUser } from '$lib/server/db/auth.schema';
 import { buildTypstSource, buildBibFile, compileToPdf } from '$lib/server/typst';
 import { markdownToTypst } from '$lib/utils/markdownToTypst';
+import { drawPdfDiagrams } from '$lib/server/pdfDiagrams';
+import { diagramFiles } from '$lib/utils/typstDiagrams';
 import type { RefData } from '$lib/utils/export';
 import type { TemplateType } from '$lib/server/trpc/routers/requirements';
 
@@ -83,25 +85,23 @@ export const GET: RequestHandler = async (event) => {
 		error(422, 'The project has no completed requirements for export');
 	}
 
-	// Load document contents in one query
-	const docs = (await event.locals.withRLS((db) =>
-		db
-			.select({ id: document.id, title: document.title, draftContent: document.draftContent })
-			.from(document)
-			.where(eq(document.projectId, projectId))
-	)) as { id: string; title: string; draftContent: string | null }[];
-
-	const docMap = new Map(docs.map((d) => [d.id, d]));
+	const texts = (await event.locals.withRLS((db) =>
+		documentTexts(
+			db,
+			fulfilledReqs.map((r) => r.fulfilledDocumentId!)
+		)
+	)) as Map<string, string>;
 
 	// Build sections in requirement order, skip missing docs
 	// imageRegistry collects localName → minioUrl for all images found across sections
 	const imageRegistry = new Map<string, string>();
 	const citeKeys = new Set(rawRefs.map((r) => r.citeKey));
+	const diagrams = await drawPdfDiagrams(event.locals.withRLS, [...texts.values()]);
 	const sections = fulfilledReqs.flatMap((req) => {
-		const doc = docMap.get(req.fulfilledDocumentId!);
-		if (!doc || !doc.draftContent?.trim()) return [];
+		const text = texts.get(req.fulfilledDocumentId!);
+		if (!text?.trim()) return [];
 		return [
-			{ title: req.name, content: markdownToTypst(doc.draftContent, imageRegistry, { citeKeys }) }
+			{ title: req.name, content: markdownToTypst(text, imageRegistry, { citeKeys, diagrams }) }
 		];
 	});
 
@@ -193,7 +193,7 @@ export const GET: RequestHandler = async (event) => {
 		const typstSource = buildTypstSource(typstOpts);
 		const images = imageRegistry.size > 0 ? Object.fromEntries(imageRegistry) : undefined;
 		const bibContent = buildBibFile(typstOpts);
-		const files = bibContent ? { 'refs.bib': bibContent } : undefined;
+		const files = { ...(bibContent && { 'refs.bib': bibContent }), ...diagramFiles(diagrams) };
 		pdf = await compileToPdf(typstSource, images, files);
 	} catch (e) {
 		const msg = e instanceof Error ? e.message : "Couldn't generate the PDF";
