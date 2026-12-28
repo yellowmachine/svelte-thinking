@@ -1,8 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'fs';
-import postgres from 'postgres';
 import { loginAsTestUser } from './helpers/login';
-import { TEST_USER } from './helpers/create-test-user';
 import { DOC_URL_FILE } from './helpers/create-test-document';
 
 const TEST_CONTENT = 'Contenido de prueba para verificar el guardado.';
@@ -12,16 +10,6 @@ function getDocUrl() {
 }
 
 test.describe('Guardado de documentos', () => {
-	test.beforeAll(async () => {
-		// El tutorial de la primera visita tapa el botón Guardar.
-		const sql = postgres('postgres://scholio:scholio_test@localhost:5434/scholio_test');
-		await sql`
-			UPDATE scholio.user_profile SET completed_tutorials = '{document}'
-			WHERE user_id = (SELECT id FROM "user" WHERE email = ${TEST_USER.email})
-		`;
-		await sql.end();
-	});
-
 	test('botón Guardar persiste el contenido tras recargar', async ({ page }) => {
 		await loginAsTestUser(page);
 		await page.goto(getDocUrl());

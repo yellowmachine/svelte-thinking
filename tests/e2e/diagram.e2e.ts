@@ -247,7 +247,11 @@ test.describe('Diagrama desde una foto', () => {
 		await loginAsTestUser(page);
 		const diagram = await createDoc(page, 'diagram', 'Servidor', 'graph TD\n  A --> B');
 		const notes = await createDoc(page, 'notes', 'No es un diagrama', 'Texto');
-		const jpeg = { name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpeg') };
+		const jpeg = {
+			name: 'a.jpg',
+			mimeType: 'image/jpeg',
+			buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0])
+		};
 		const send = async (url: string, photo = jpeg, request = page.request) => {
 			const res = await request.post(`http://localhost:5175/api${url}/diagram-photo`, {
 				multipart: { photo, language: 'es-ES' },
@@ -262,7 +266,9 @@ test.describe('Diagrama desde una foto', () => {
 		await anonymous.dispose();
 		expect((await send(notes.url)).status).toBe(400);
 		expect((await send(`${diagram.url}x`)).status).toBe(404);
-		expect((await send(diagram.url, { ...jpeg, mimeType: 'image/png' })).status).toBe(400);
+		expect(
+			(await send(diagram.url, { ...jpeg, buffer: Buffer.from('no es una foto') })).status
+		).toBe(400);
 		// Con todo en regla llega hasta la clave de IA, que en estos tests es falsa.
 		const accepted = await send(diagram.url);
 		expect(accepted).toMatchObject({ status: 502, text: expect.stringContaining('decrypting') });
