@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Trash from '@lucide/svelte/icons/trash';
 	import { trpc } from '$lib/utils/trpc';
+	import { flash } from '$lib/stores/flash.svelte';
 	import SafeDeleteDialog from '$lib/components/ui/SafeDeleteDialog.svelte';
 	import MarkdownEditor from './MarkdownEditor.svelte';
 	import { marked } from 'marked';
@@ -32,6 +33,7 @@
 	let {
 		comment,
 		currentUserId,
+		isProjectOwner = false,
 		isActive = false,
 		onresolved,
 		onreopened,
@@ -43,6 +45,7 @@
 	}: {
 		comment: Comment;
 		currentUserId: string;
+		isProjectOwner?: boolean;
 		isActive?: boolean;
 		onresolved?: (id: string) => void;
 		onreopened?: (id: string) => void;
@@ -69,6 +72,7 @@
 	let deleting = $state(false);
 
 	const isAuthor = $derived(comment.authorId === currentUserId);
+	const canResolve = $derived(isAuthor || isProjectOwner);
 
 	async function handleDelete() {
 		deleting = true;
@@ -107,6 +111,8 @@
 				await trpc.comments.resolve.mutate(comment.id);
 				onresolved?.(comment.id);
 			}
+		} catch (e) {
+			flash.set(e instanceof Error ? e.message : 'Could not change the comment', 'error');
 		} finally {
 			resolving = false;
 		}
@@ -161,19 +167,21 @@
 		</div>
 
 		<div class="flex shrink-0 items-center gap-1">
-			<button
-				onclick={(e) => {
-					e.stopPropagation();
-					toggleResolve();
-				}}
-				disabled={resolving}
-				class="rounded px-2 py-1 font-sans text-xs transition-colors {comment.resolved
-					? 'text-ink-muted hover:bg-paper-ui'
-					: 'text-success hover:bg-success-bg '} disabled:opacity-50"
-				title={comment.resolved ? 'Reopen' : 'Resolve'}
-			>
-				{comment.resolved ? 'Reopen' : 'Resolve'}
-			</button>
+			{#if canResolve}
+				<button
+					onclick={(e) => {
+						e.stopPropagation();
+						toggleResolve();
+					}}
+					disabled={resolving}
+					class="rounded px-2 py-1 font-sans text-xs transition-colors {comment.resolved
+						? 'text-ink-muted hover:bg-paper-ui'
+						: 'text-success hover:bg-success-bg '} disabled:opacity-50"
+					title={comment.resolved ? 'Reopen' : 'Resolve'}
+				>
+					{comment.resolved ? 'Reopen' : 'Resolve'}
+				</button>
+			{/if}
 
 			{#if isAuthor}
 				<button

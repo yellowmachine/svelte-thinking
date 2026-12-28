@@ -240,11 +240,17 @@ test.describe('Flujo 2 — Colaboración en documentos', () => {
 		await page.close();
 	}
 
-	// Fallo conocido de la app: la política RLS comment_modify solo deja al autor, y la pantalla no
-	// dice nada. Cuando se arregle, este test avisará: entonces, quitar el `.fail`.
-	test.fail('owner resuelve el comentario del colaborador', () => resolveComment(ownerContext));
+	test('owner resuelve el comentario del colaborador', () => resolveComment(ownerContext));
 
-	test('colaborador resuelve su propio comentario', () => resolveComment(collabContext));
+	test('el autor lo reabre, y vuelve a resolverlo', async () => {
+		const page = await collabContext.newPage();
+		await open(page, `/projects/${projectId}/documents/${docId}`);
+		await page.getByRole('button', { name: /^comments/i }).click();
+		await page.getByRole('button', { name: 'Reopen', exact: true }).click();
+		await expect(page.getByRole('button', { name: 'Resolve', exact: true })).toBeVisible();
+		await page.close();
+		await resolveComment(collabContext);
+	});
 
 	test('owner hace commit del documento', async () => {
 		const page = await ownerContext.newPage();

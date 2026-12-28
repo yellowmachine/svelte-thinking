@@ -1,8 +1,8 @@
 /**
  * Typed wrappers for the SECURITY DEFINER functions of migrations
  * 0011_rls_definer_functions, 0015_hand_over_org_projects,
- * 0016_release_written_documents and 0017_set_document_writer: the only
- * operations that cross users past RLS.
+ * 0016_release_written_documents, 0017_set_document_writer and
+ * 0018_set_comment_status: the only operations that cross users past RLS.
  * Each function checks the caller itself, from app.current_user_id, so call
  * them on a `withRLS` transaction (unsubscribeByToken works without one).
  */
@@ -121,6 +121,24 @@ export async function setDocumentWriter(
 	const [row] = await rowsOf<{ id: string | null }>(
 		tx,
 		sql`SELECT scholio.set_document_writer(${documentId}, ${writerUserId}::text) AS id`
+	);
+	return row?.id != null;
+}
+
+/**
+ * Resolves or reopens a comment thread: its author or the project owner.
+ * Throws (42501) for anyone else. Returns false if the caller sees no such thread.
+ */
+export async function setCommentStatus(
+	tx: Db,
+	commentId: string,
+	status: 'open' | 'resolved'
+): Promise<boolean> {
+	// FROM comment, under RLS: only threads of documents the caller still has access to.
+	const [row] = await rowsOf<{ id: string | null }>(
+		tx,
+		sql`SELECT scholio.set_comment_status(c.id, ${status}::scholio.comment_status) AS id
+			FROM scholio.comment c WHERE c.id = ${commentId}`
 	);
 	return row?.id != null;
 }

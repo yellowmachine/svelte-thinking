@@ -2565,6 +2565,7 @@
 					comments={inlineComments}
 					activeCommentId={currentCommentId}
 					currentUserId={data.currentUserId}
+					isProjectOwner={isOwner}
 					{chapters}
 					onlookup={lookupNames}
 					oncommentclick={handleCommentClick}
