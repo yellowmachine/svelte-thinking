@@ -49,7 +49,8 @@ jobs:
   # (docker-compose.test.yml). In parallel with the job above; .env.test has no real keys.
   e2e:
     name: E2E
-    runs-on: ubuntu-latest
+    # Playwright 1.58 has no Chromium for Ubuntu 26.04, which is now ubuntu-latest.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     steps:
