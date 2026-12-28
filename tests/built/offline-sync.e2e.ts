@@ -2,7 +2,6 @@ import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'fs';
 import postgres from 'postgres';
 import { loginAsTestUser } from '../e2e/helpers/login';
-import { TEST_USER } from '../e2e/helpers/create-test-user';
 import { DOC_URL_FILE } from '../e2e/helpers/create-test-document';
 
 // Sobre la app compilada: en `vite dev`, volver a tener red recarga la página.
@@ -75,15 +74,6 @@ const putPending = (page: Page, edit: Record<string, unknown>) =>
 	);
 
 test.describe('Cambios hechos sin conexión', () => {
-	test.beforeAll(async () => {
-		const sql = postgres('postgres://scholio:scholio_test@localhost:5434/scholio_test');
-		await sql`
-			UPDATE scholio.user_profile SET completed_tutorials = '{document}'
-			WHERE user_id = (SELECT id FROM "user" WHERE email = ${TEST_USER.email})
-		`;
-		await sql.end();
-	});
-
 	test.beforeEach(({ page }) => loginAsTestUser(page));
 
 	test('se suben solos al volver la conexión, y se puede seguir escribiendo', async ({

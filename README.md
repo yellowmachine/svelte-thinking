@@ -120,7 +120,7 @@ aquí el resumen y dónde vive cada cosa en el código.
 | Documentos    | KaTeX, Vega-Lite, Mermaid; servicio Typst (`typst-service/`) y Kroki (PDF) |
 | Errores       | Sentry                                                                     |
 | Runtime       | Bun, `svelte-adapter-bun`                                                  |
-| Tests         | Vitest, Playwright (e2e, fuera de CI), Storybook                           |
+| Tests         | Vitest, Playwright (e2e), Storybook                                        |
 
 ---
 
@@ -234,8 +234,9 @@ no confundirse con las que quedaran de antes en el navegador.
 
 - Se trabaja en `development`; `staging` y `main` reciben los merges. Un push a `main` despliega
   producción.
-- `.github/workflows/ci.yml`, en cada push y PR a `main` y `staging`: `check`, `lint`, `build` y los
-  tests unitarios. El job de e2e está comentado hasta que Playwright funcione en CI.
+- `.github/workflows/ci.yml`, en cada push a `main` y `staging` y en cada PR a esas dos y a
+  `development`: `check`, `lint`, `build` y los tests unitarios; y en paralelo, los e2e sobre la app
+  compilada (`bun run test:e2e:built` en local). Si fallan, sus trazas quedan en los artefactos.
 - `.github/workflows/build-ghcr.yml`, en cada push a `main`: construye las imágenes y despliega (abajo).
 
 ---
@@ -415,7 +416,7 @@ Otras:
 - **Transferencia de propiedad de proyectos** — sin UI ni endpoint
 - **Sugerencias de referencias externas** para el asistente (Semantic Scholar, OpenLibrary); el alta
   por DOI (CrossRef) ya existe
-- **e2e en CI** — Playwright está, el job no
+- **Resolver comentarios ajenos** — el dueño del proyecto no puede: RLS solo deja al autor
 
 ---
 

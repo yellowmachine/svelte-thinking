@@ -37,12 +37,13 @@ export async function createCollaboratorUser() {
 	const sql = postgres(TEST_DB_URL);
 	await sql`UPDATE "user" SET email_verified = true WHERE email = ${COLLABORATOR_USER.email}`;
 
-	// Crear scholio.user_profile si no existe (necesario para acceder a la app)
+	// Crear scholio.user_profile (necesario para acceder a la app), con el tutorial ya visto:
+	// el de la primera visita tapa el editor
 	await sql`
-		INSERT INTO scholio.user_profile (id, user_id, created_at, updated_at)
-		SELECT gen_random_uuid()::text, id, NOW(), NOW()
+		INSERT INTO scholio.user_profile (id, user_id, completed_tutorials, created_at, updated_at)
+		SELECT gen_random_uuid()::text, id, '{document}', NOW(), NOW()
 		FROM "user" WHERE email = ${COLLABORATOR_USER.email}
-		ON CONFLICT (user_id) DO NOTHING
+		ON CONFLICT (user_id) DO UPDATE SET completed_tutorials = '{document}'
 	`;
 	await sql.end();
 }

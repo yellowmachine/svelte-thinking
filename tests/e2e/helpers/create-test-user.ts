@@ -57,12 +57,13 @@ export async function createTestUser() {
 	`;
 	await sql`UPDATE "user" SET two_factor_enabled = false WHERE email = ${TEST_USER.email}`;
 
-	// 4b. Crear scholio.user_profile si no existe (necesario para acceder a la app)
+	// 4b. Crear scholio.user_profile (necesario para acceder a la app), con el tutorial ya visto:
+	// el de la primera visita tapa el editor
 	await sql`
-		INSERT INTO scholio.user_profile (id, user_id, created_at, updated_at)
-		SELECT gen_random_uuid()::text, id, NOW(), NOW()
+		INSERT INTO scholio.user_profile (id, user_id, completed_tutorials, created_at, updated_at)
+		SELECT gen_random_uuid()::text, id, '{document}', NOW(), NOW()
 		FROM "user" WHERE email = ${TEST_USER.email}
-		ON CONFLICT (user_id) DO NOTHING
+		ON CONFLICT (user_id) DO UPDATE SET completed_tutorials = '{document}'
 	`;
 	await sql.end();
 
