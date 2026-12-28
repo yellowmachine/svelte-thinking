@@ -13,9 +13,17 @@ import {
 import { processCitations, type CitationStyle, type CiteRef } from '$lib/utils/citations';
 import { extractEpigraphsForProcessing, restoreEpigraphs } from '$lib/utils/epigraphs';
 import { extractCallouts, restoreCallouts } from '$lib/utils/callouts';
+import { DIAGRAM_LINK_RE } from '$lib/utils/wikilinks';
+import { MERMAID_BLOCK_RE, mermaidKey, type DrawnDiagrams } from '$lib/utils/typstDiagrams';
 
 marked.use(markedFootnote());
 marked.use(gfmHeadingId());
+
+const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** In an <img>, as in renderDiagramToHtml: no scripts, and its styles stay inside. */
+const diagramImage = (svg: string, alt: string) =>
+	`<img class="svg-diagram" alt="${escapeHtml(alt)}" src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}">`;
 
 export async function renderMarkdownToHtml(
 	content: string,
@@ -23,11 +31,29 @@ export async function renderMarkdownToHtml(
 		docMap?: Map<string, { id: string; projectId: string }>;
 		references?: Map<string, CiteRef>;
 		citationStyle?: CitationStyle;
+		/** Drawn beforehand (see drawDiagrams). One that is missing stays as its title or its code. */
+		diagrams?: DrawnDiagrams;
 	} = {}
 ): Promise<string> {
-	const { docMap = new Map(), references = new Map(), citationStyle = 'apa' } = options;
+	const { docMap = new Map(), references = new Map(), citationStyle = 'apa', diagrams } = options;
 
 	let src = stripFrontmatter(content);
+
+	// Diagrams go first: a $ in their code is not math
+	const figures: string[] = [];
+	const addFigure = (html: string) => `<!--diagram:${figures.push(html) - 1}-->`;
+	src = src.replace(MERMAID_BLOCK_RE, (block, code: string) => {
+		const drawn = diagrams?.get(mermaidKey(code));
+		return drawn
+			? addFigure(`<div class="diagram-embed">${diagramImage(drawn.svg, 'Diagram')}</div>`)
+			: block;
+	});
+	src = src.replace(DIAGRAM_LINK_RE, (_, id: string, title: string) => {
+		const drawn = diagrams?.get(id);
+		return addFigure(
+			`<figure class="diagram-embed"><figcaption>${escapeHtml(title.trim())}</figcaption>${drawn ? diagramImage(drawn.svg, title.trim()) : ''}</figure>`
+		);
+	});
 
 	// Extract math placeholders before the rest of the pipeline
 	const mathBlocks = new Map<string, string>();
@@ -58,7 +84,7 @@ export async function renderMarkdownToHtml(
 		return `<!--math:${id}-->`;
 	});
 
-	// Pipeline (same order as MarkdownPreview, skipping Mermaid/Vega which need a browser)
+	// Pipeline (same order as MarkdownPreview, skipping Vega which needs a browser)
 	const { processed: withCalloutPlaceholders, callouts } = extractCallouts(src);
 	const { processed: withEpigraphPlaceholders, epigraphs } =
 		extractEpigraphsForProcessing(withCalloutPlaceholders);
@@ -79,6 +105,7 @@ export async function renderMarkdownToHtml(
 	);
 	html = restoreEpigraphs(html, epigraphs);
 	html = restoreCallouts(html, callouts);
+	html = html.replace(/<!--diagram:(\d+)-->/g, (_, i) => figures[Number(i)] ?? '');
 
 	// Sanitize using linkedom as the DOM environment
 	try {

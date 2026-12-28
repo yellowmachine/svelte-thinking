@@ -14,14 +14,14 @@
 
 import { replaceCitations } from './citationSyntax';
 import { escapeTypstLine, escapeTypstText, typstCitation } from './typstEscape';
-import { typstDiagramEmbed, typstMermaidBlock, type PdfDiagrams } from './typstDiagrams';
+import { typstDiagramEmbed, typstMermaidBlock, type DrawnDiagrams } from './typstDiagrams';
 import { DIAGRAM_LINK_RE } from './wikilinks';
 
 export type MarkdownToTypstOptions = {
 	/** Cite keys present in refs.bib. Others are printed as text instead of breaking the compile. */
 	citeKeys?: Set<string>;
-	/** Drawn beforehand (see $lib/server/pdfDiagrams). Without them, diagrams are left as text. */
-	diagrams?: PdfDiagrams;
+	/** Drawn beforehand (see $lib/server/drawDiagrams). Without them, diagrams are left as text. */
+	diagrams?: DrawnDiagrams;
 };
 export function markdownToTypst(
 	md: string,

@@ -3,7 +3,7 @@ import { asUser, createTestCaller, createTestDb, type TestDb } from '$lib/server
 import type { Db } from '$lib/server/db';
 import { userProfile } from '$lib/server/db/schemas/users.schema';
 import { documentTexts } from './documentTexts';
-import { drawPdfDiagrams } from './pdfDiagrams';
+import { drawDiagrams } from './drawDiagrams';
 
 const OWNER = 'pdf-owner';
 const EVE = 'pdf-eve';
@@ -54,16 +54,16 @@ describe('documentTexts', () => {
 	});
 });
 
-describe('drawPdfDiagrams', () => {
+describe('drawDiagrams', () => {
 	const text = () => `[[diagram:${diagram}|Un dibujo]]`;
 
 	it('draws an embedded diagram', async () => {
-		const drawn = await drawPdfDiagrams(rlsOf(OWNER), [text(), text()]);
+		const drawn = await drawDiagrams(rlsOf(OWNER), [text(), text()]);
 		expect([...drawn.keys()]).toEqual([diagram]);
 		expect(drawn.get(diagram)?.svg).toContain('<circle');
 	});
 
 	it('leaves out a diagram the user cannot see', async () => {
-		expect((await drawPdfDiagrams(rlsOf(EVE), [text()])).size).toBe(0);
+		expect((await drawDiagrams(rlsOf(EVE), [text()])).size).toBe(0);
 	});
 });

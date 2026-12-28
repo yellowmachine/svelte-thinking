@@ -9,7 +9,7 @@ import { userProfile } from '$lib/server/db/schemas/users.schema';
 import { user as authUser } from '$lib/server/db/auth.schema';
 import { buildTypstSource, buildBibFile, compileToPdf } from '$lib/server/typst';
 import { markdownToTypst } from '$lib/utils/markdownToTypst';
-import { drawPdfDiagrams } from '$lib/server/pdfDiagrams';
+import { drawDiagrams } from '$lib/server/drawDiagrams';
 import { diagramFiles } from '$lib/utils/typstDiagrams';
 import type { RefData } from '$lib/utils/export';
 import type { TemplateType } from '$lib/server/trpc/routers/requirements';
@@ -96,7 +96,7 @@ export const GET: RequestHandler = async (event) => {
 	// imageRegistry collects localName → minioUrl for all images found across sections
 	const imageRegistry = new Map<string, string>();
 	const citeKeys = new Set(rawRefs.map((r) => r.citeKey));
-	const diagrams = await drawPdfDiagrams(event.locals.withRLS, [...texts.values()]);
+	const diagrams = await drawDiagrams(event.locals.withRLS, [...texts.values()]);
 	const sections = fulfilledReqs.flatMap((req) => {
 		const text = texts.get(req.fulfilledDocumentId!);
 		if (!text?.trim()) return [];

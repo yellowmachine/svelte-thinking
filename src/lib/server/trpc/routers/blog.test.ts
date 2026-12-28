@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { createTestDb, createTestCaller, asAnon, type TestDb } from '$lib/server/db/test-utils';
 import { userProfile } from '$lib/server/db/schemas/users.schema';
 import { blogPost } from '$lib/server/db/schemas/blog.schema';
+import type { DrawnDiagrams } from '$lib/utils/typstDiagrams';
 import { eq } from 'drizzle-orm';
 
 let db: TestDb;
@@ -123,6 +124,31 @@ describe('blog.publish', () => {
 
 		const rows = await db.select().from(blogPost).where(eq(blogPost.versionId, versionId));
 		expect(rows).toHaveLength(1);
+	});
+
+	it('keeps a copy of its diagrams, independent of the diagram documents', async () => {
+		const { caller, projectId, documentId } = await seedUserWithDocument('publish-diagrams');
+		await caller.blog.setHandle({ handle: 'diagrams-blog' });
+		const diagram = await caller.documents.create({ projectId, title: 'Dib', type: 'diagram' });
+		await caller.documents.saveDraft({
+			documentId: diagram.id,
+			content: '<svg viewBox="0 0 10 10"><circle r="3"/></svg>'
+		});
+		await caller.documents.saveDraft({
+			documentId,
+			content: `Mira:\n\n[[diagram:${diagram.id}|Un dibujo]]`
+		});
+		const { document: committed } = await caller.documents.commit({ documentId, message: 'v' });
+		const { id } = await caller.blog.publish({ versionId: committed.currentVersionId! });
+		await caller.documents.saveDraft({ documentId: diagram.id, content: '<svg/>' });
+
+		const [post] = await asAnon(db, (tx) => tx.select().from(blogPost).where(eq(blogPost.id, id)));
+		const diagrams: DrawnDiagrams = new Map(JSON.parse(post.diagramsJson!));
+		expect([...diagrams.keys()]).toEqual([diagram.id]);
+		expect(diagrams.get(diagram.id)?.svg).toContain('<circle');
+		expect(post.renderedHtml).toContain('<figcaption>Un dibujo</figcaption>');
+		expect(post.renderedHtml).toContain('src="data:image/svg+xml;base64,');
+		expect(post.renderedHtml).not.toContain('[[diagram');
 	});
 });
 

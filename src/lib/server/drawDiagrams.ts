@@ -3,7 +3,7 @@ import { documentTexts } from '$lib/server/documentTexts';
 import { renderMermaidToSvgServer } from '$lib/server/kroki';
 import { isSvgDiagram, sanitizeSvg } from '$lib/utils/svgDiagram';
 import { DIAGRAM_LINK_RE } from '$lib/utils/wikilinks';
-import { MERMAID_BLOCK_RE, mermaidKey, type PdfDiagrams } from '$lib/utils/typstDiagrams';
+import { MERMAID_BLOCK_RE, mermaidKey, type DrawnDiagrams } from '$lib/utils/typstDiagrams';
 
 /** Kroki draws Mermaid in a browser: a book with many diagrams would make it time out. */
 const AT_ONCE = 4;
@@ -13,10 +13,10 @@ const AT_ONCE = 4;
  * if there is one, as in the preview) and ```mermaid blocks. One that does not exist, that the
  * user cannot see or that fails to draw is left out, and the PDF falls back to text.
  */
-export async function drawPdfDiagrams(
+export async function drawDiagrams(
 	withRLS: (fn: (db: Db) => Promise<unknown>) => Promise<unknown>,
 	texts: string[]
-): Promise<PdfDiagrams> {
+): Promise<DrawnDiagrams> {
 	const sources = new Map<string, string>();
 	const ids = new Set<string>();
 	for (const text of texts) {
@@ -28,7 +28,7 @@ export async function drawPdfDiagrams(
 		for (const [id, source] of texts) sources.set(id, source);
 	}
 
-	const diagrams: PdfDiagrams = new Map();
+	const diagrams: DrawnDiagrams = new Map();
 	const queue = [...sources].map(([key, source], i) => ({
 		key,
 		source,
@@ -43,7 +43,7 @@ export async function drawPdfDiagrams(
 					: await renderMermaidToSvgServer(source);
 				diagrams.set(key, { file, svg });
 			} catch (e) {
-				console.warn('[pdf] diagram left out:', e instanceof Error ? e.message : e);
+				console.warn('[diagrams] left out:', e instanceof Error ? e.message : e);
 			}
 		}
 	};

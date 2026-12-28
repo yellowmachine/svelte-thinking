@@ -7,6 +7,7 @@ import { document, documentVersion } from '$lib/server/db/schemas/documents.sche
 import { project } from '$lib/server/db/schemas/projects.schema';
 import { reference, projectReference } from '$lib/server/db/schemas/references.schema';
 import { blogPost } from '$lib/server/db/schemas/blog.schema';
+import { drawDiagrams } from '$lib/server/drawDiagrams';
 import { slugify } from '$lib/utils/slug';
 import { renderMarkdownToHtml } from '$lib/server/markdownRenderer';
 import type { CiteRef, CitationStyle } from '$lib/utils/citations';
@@ -171,6 +172,16 @@ export const blogRouter = router({
 			})
 		)
 		.mutation(async ({ ctx, input }) => {
+			// Drawn first: it calls a service, too slow for inside the transaction below.
+			const [source] = await ctx.withRLS((db) =>
+				db
+					.select({ content: documentVersion.content })
+					.from(documentVersion)
+					.where(eq(documentVersion.id, input.versionId))
+					.limit(1)
+			);
+			const diagrams = await drawDiagrams(ctx.withRLS, source ? [source.content] : []);
+
 			return ctx.withRLS(async (db) => {
 				const versionRows = await db
 					.select({
@@ -278,7 +289,8 @@ export const blogRouter = router({
 
 				const renderedHtml = await renderMarkdownToHtml(version.content, {
 					references,
-					citationStyle
+					citationStyle,
+					diagrams
 				});
 
 				const id = crypto.randomUUID();
@@ -292,6 +304,7 @@ export const blogRouter = router({
 					renderedHtml,
 					content: version.content,
 					refsJson: refRows.length > 0 ? JSON.stringify(refRows.map((r) => r.ref)) : null,
+					diagramsJson: diagrams.size > 0 ? JSON.stringify([...diagrams]) : null,
 					publishedAt: new Date(),
 					commentsEnabled: input.commentsEnabled
 				});
