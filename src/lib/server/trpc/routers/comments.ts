@@ -5,7 +5,8 @@ import { router, protectedProcedure } from '../init';
 import { comment } from '$lib/server/db/schemas/comments.schema';
 import { document } from '$lib/server/db/schemas/documents.schema';
 import { project } from '$lib/server/db/schemas/projects.schema';
-import { notificationRecipients } from '$lib/server/definerFunctions';
+import { notificationRecipients, setCommentStatus } from '$lib/server/definerFunctions';
+import { isRlsViolation } from '$lib/server/db/errors/detect-db-error';
 import { sendNewCommentNotification } from '$lib/server/email';
 import { env } from '$env/dynamic/private';
 
@@ -94,6 +95,19 @@ const createInlineCommentSchema = z.union([
 		characterEnd: z.undefined()
 	})
 ]);
+
+async function changeStatus(withRLS: WithRLS, id: string, status: 'open' | 'resolved') {
+	const changed = await withRLS((db) => setCommentStatus(db, id, status)).catch((e) => {
+		// Drizzle wraps the database's error.
+		if (!isRlsViolation(e) && !isRlsViolation((e as { cause?: unknown })?.cause)) throw e;
+		throw new TRPCError({
+			code: 'FORBIDDEN',
+			message: 'Only the author of the comment or the project owner can do this.'
+		});
+	});
+	if (!changed) throw new TRPCError({ code: 'NOT_FOUND' });
+	return { id, status };
+}
 
 export const commentsRouter = router({
 	// Comentarios generales de un documento (solo top-level, sin replies)
@@ -262,31 +276,13 @@ export const commentsRouter = router({
 			return rows[0];
 		}),
 
-	resolve: protectedProcedure.input(z.string()).mutation(async ({ ctx, input }) => {
-		const rows = await ctx.withRLS((db) =>
-			db
-				.update(comment)
-				.set({ status: 'resolved', updatedAt: new Date() })
-				.where(and(eq(comment.id, input), isNull(comment.parentCommentId)))
-				.returning()
-		);
+	resolve: protectedProcedure
+		.input(z.string())
+		.mutation(({ ctx, input }) => changeStatus(ctx.withRLS, input, 'resolved')),
 
-		if (!rows[0]) throw new TRPCError({ code: 'NOT_FOUND' });
-		return rows[0];
-	}),
-
-	reopen: protectedProcedure.input(z.string()).mutation(async ({ ctx, input }) => {
-		const rows = await ctx.withRLS((db) =>
-			db
-				.update(comment)
-				.set({ status: 'open', updatedAt: new Date() })
-				.where(and(eq(comment.id, input), isNull(comment.parentCommentId)))
-				.returning()
-		);
-
-		if (!rows[0]) throw new TRPCError({ code: 'NOT_FOUND' });
-		return rows[0];
-	}),
+	reopen: protectedProcedure
+		.input(z.string())
+		.mutation(({ ctx, input }) => changeStatus(ctx.withRLS, input, 'open')),
 
 	addReply: protectedProcedure
 		.input(z.object({ commentId: z.string(), content: z.string().min(1).max(10000) }))

@@ -9,6 +9,7 @@
 		tags: ['autodocs'],
 		args: {
 			currentUserId: 'user-1',
+			isProjectOwner: true,
 			onresolved: fn(),
 			onreopened: fn(),
 			onreplyadded: fn(),

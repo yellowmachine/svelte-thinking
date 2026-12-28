@@ -24,6 +24,7 @@
 		comments,
 		activeCommentId = null,
 		currentUserId,
+		isProjectOwner = false,
 		chapters = [],
 		onlookup,
 		oncommentclick,
@@ -35,6 +36,7 @@
 		comments: InlineComment[];
 		activeCommentId?: string | null;
 		currentUserId: string;
+		isProjectOwner?: boolean;
 		chapters?: { id: string; title: string }[];
 		onlookup?: (partial: string, context: string) => Promise<string[]>;
 		oncommentclick?: (id: string) => void;
@@ -79,6 +81,7 @@
 					<CommentThread
 						comment={{ ...c, resolved: c.status === 'resolved' }}
 						{currentUserId}
+						{isProjectOwner}
 						isActive={c.id === activeCommentId}
 						onclick={oncommentclick}
 						{onresolved}

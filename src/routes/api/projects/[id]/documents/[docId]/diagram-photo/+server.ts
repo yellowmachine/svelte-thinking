@@ -40,8 +40,10 @@ export const POST: RequestHandler = async (event) => {
 	const form = await event.request.formData().catch(() => null);
 	const photo = form?.get('photo');
 	if (!(photo instanceof File)) error(400, 'No photo was received.');
-	if (photo.type !== 'image/jpeg') error(400, 'The photo must be a JPEG.');
 	if (photo.size > MAX_SIZE) error(413, 'The photo is too large.');
+	const bytes = Buffer.from(await photo.arrayBuffer());
+	// By its first bytes: photo.type is no use, Bun makes it up from the file name.
+	if (bytes.subarray(0, 3).toString('hex') !== 'ffd8ff') error(400, 'The photo must be a JPEG.');
 	const fields = fieldsSchema.safeParse({
 		language: form?.get('language'),
 		failedCode: form?.get('failedCode') ?? undefined,
@@ -58,8 +60,8 @@ export const POST: RequestHandler = async (event) => {
 			projectId
 		);
 		const draft = await diagramFromPhoto({
-			photo: Buffer.from(await photo.arrayBuffer()),
-			mimeType: photo.type,
+			photo: bytes,
+			mimeType: 'image/jpeg',
 			language,
 			apiKey,
 			model,

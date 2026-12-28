@@ -1,8 +1,6 @@
 import { readFileSync } from 'fs';
 import { test, expect, type Page } from '@playwright/test';
-import postgres from 'postgres';
 import { loginAsTestUser } from '../e2e/helpers/login';
-import { TEST_USER } from '../e2e/helpers/create-test-user';
 import { DOC_URL_FILE } from '../e2e/helpers/create-test-document';
 
 type Marked = Window & { sameLoad?: boolean };
@@ -33,16 +31,6 @@ async function openDocument(page: Page) {
 }
 
 test.describe('Versión nueva de la app', () => {
-	test.beforeAll(async () => {
-		// El tutorial de la primera visita tapa el editor.
-		const sql = postgres('postgres://scholio:scholio_test@localhost:5434/scholio_test');
-		await sql`
-			UPDATE scholio.user_profile SET completed_tutorials = '{document}'
-			WHERE user_id = (SELECT id FROM "user" WHERE email = ${TEST_USER.email})
-		`;
-		await sql.end();
-	});
-
 	test.beforeEach(({ page }) => loginAsTestUser(page));
 
 	test('entra con el siguiente enlace, y no se repite si no entró', async ({ page }) => {
@@ -91,7 +79,7 @@ test.describe('Versión nueva de la app', () => {
 	test('avisa si falta código que se carga al usarlo', async ({ page }) => {
 		const projectId = docUrl().split('/')[2];
 		const res = await page.request.post('/api/trpc/documents.create', {
-			data: { json: { projectId, title: 'Diagrama', type: 'diagram' } },
+			data: { json: { projectId, title: 'Esquema sin Mermaid', type: 'diagram' } },
 			headers: { Origin: 'http://localhost:5175' }
 		});
 		const { id } = (await res.json()).result.data.json;

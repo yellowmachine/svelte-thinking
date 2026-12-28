@@ -3,13 +3,19 @@
 	import MessageSquare from '@lucide/svelte/icons/message-square';
 	import { goto } from '$app/navigation';
 	import { trpc } from '$lib/utils/trpc';
+	import { flash } from '$lib/stores/flash.svelte';
 	import type { PageData } from './$types';
 
 	import { resolve } from '$app/paths';
 	let { data }: { data: PageData } = $props();
 
 	async function resolveThread(commentId: string) {
-		await trpc.comments.resolve.mutate(commentId);
+		try {
+			await trpc.comments.resolve.mutate(commentId);
+		} catch (e) {
+			flash.set(e instanceof Error ? e.message : 'Could not resolve the comment', 'error');
+			return;
+		}
 		// Refresh
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		goto('', { invalidateAll: true });
