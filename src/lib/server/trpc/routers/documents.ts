@@ -325,13 +325,19 @@ export const documentsRouter = router({
 				baseDraftHash: z
 					.string()
 					.regex(/^[0-9a-f]{64}$/)
-					.optional()
+					.optional(),
+				// Only for text uploaded later than it was written: the version it was based on.
+				baseVersionId: z.string().nullable().optional()
 			})
 		)
 		.mutation(async ({ ctx, input }) => {
 			return ctx.withRLS(async (db) => {
 				const [current] = await db
-					.select({ draftContent: document.draftContent })
+					.select({
+						draftContent: document.draftContent,
+						currentVersionId: document.currentVersionId,
+						updatedAt: document.updatedAt
+					})
 					.from(document)
 					.where(eq(document.id, input.documentId))
 					.for('update')
@@ -349,6 +355,29 @@ export const documentsRouter = router({
 						code: 'CONFLICT',
 						message: 'This draft was changed in another tab or device since you opened it.'
 					});
+				}
+
+				// No draft to compare with, but a version was saved since: the text may be older.
+				if (
+					input.baseVersionId !== undefined &&
+					serverDraft === '' &&
+					current.currentVersionId !== null &&
+					current.currentVersionId !== input.baseVersionId
+				) {
+					const [version] = await db
+						.select({ content: documentVersion.content })
+						.from(documentVersion)
+						.where(eq(documentVersion.id, current.currentVersionId))
+						.limit(1);
+					// Already in that version: nothing to save.
+					if (version?.content === input.content)
+						return { id: input.documentId, updatedAt: current.updatedAt };
+					if (!version || (await sha256Hex(version.content)) !== input.baseDraftHash) {
+						throw new TRPCError({
+							code: 'CONFLICT',
+							message: 'A new version of this document was saved after this text was written.'
+						});
+					}
 				}
 
 				const rows = await db
