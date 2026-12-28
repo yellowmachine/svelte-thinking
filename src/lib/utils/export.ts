@@ -2,7 +2,7 @@ import {
 	MERMAID_BLOCK_RE,
 	typstDiagramEmbed,
 	typstMermaidBlock,
-	type PdfDiagrams
+	type DrawnDiagrams
 } from './typstDiagrams';
 import { DIAGRAM_LINK_RE } from './wikilinks';
 import { replaceCitations } from './citationSyntax';
@@ -196,7 +196,7 @@ ${bibCmd}
 
 // ─── Typst ────────────────────────────────────────────────────────────────────
 
-function mdToTypst(md: string, diagrams?: PdfDiagrams, citeKeys?: Set<string>): string {
+function mdToTypst(md: string, diagrams?: DrawnDiagrams, citeKeys?: Set<string>): string {
 	let t = md.replace(/^---\r?\n[\s\S]*?\n---[ \t]*(\r?\n|$)/, '');
 
 	// Protect fenced code blocks: Typst uses the same ``` syntax, but the text
@@ -273,7 +273,7 @@ export function toTypst(
 	content: string,
 	docTitle: string,
 	refs: RefData[],
-	diagrams?: PdfDiagrams
+	diagrams?: DrawnDiagrams
 ): string {
 	const body = mdToTypst(content, diagrams, new Set(refs.map((r) => r.citeKey)));
 	const bib = serializeBib(refs);

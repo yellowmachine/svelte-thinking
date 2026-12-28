@@ -33,6 +33,9 @@ export const blogPost = scholioSchema
 			renderedHtml: text('rendered_html').notNull(), // snapshot — pre-rendered, sanitized, immutable
 			content: text('content').notNull(), // snapshot — raw markdown, source for on-demand PDF export
 			refsJson: text('refs_json'), // snapshot — JSON RefData[] used for the PDF bibliography, null = none
+			// snapshot — JSON entries of DrawnDiagrams: the diagrams of the post, already drawn, for the
+			// PDF. Diagram documents are private and can change later. null = none
+			diagramsJson: text('diagrams_json'),
 			publishedAt: timestamp('published_at').notNull().defaultNow(),
 			// Opt-in at publish time — off by default. Gates new comment INSERTs only;
 			// toggling this off later ("block comments") does not affect commentsVisible.

@@ -1,0 +1,1 @@
+ALTER TABLE "scholio"."blog_post" ADD COLUMN "diagrams_json" text;
