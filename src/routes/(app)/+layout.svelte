@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import Navbar from '$lib/components/layout/Navbar.svelte';
 	import MobileHeader from '$lib/components/layout/MobileHeader.svelte';
 	import MobileNav from '$lib/components/layout/MobileNav.svelte';
@@ -9,6 +9,7 @@
 	import { themeStore, type ThemeId } from '$lib/stores/theme.svelte';
 	import { workspaceStore } from '$lib/stores/workspace.svelte';
 	import { onlineStore } from '$lib/stores/online.svelte';
+	import { connectivity } from '$lib/stores/connectivity.svelte';
 	import { focusMode } from '$lib/stores/focusMode.svelte';
 	import { page } from '$app/state';
 	import { trpc } from '$lib/utils/trpc';
@@ -60,6 +61,11 @@
 		themeStore.init(id, storedDark);
 		workspaceStore.init(data.orgs);
 		onlineStore.init();
+	});
+
+	// Upload what stayed in this browser: on opening the app and when the connection is back.
+	$effect(() => {
+		if (onlineStore.online) untrack(() => void connectivity.syncAll());
 	});
 </script>
 

@@ -74,4 +74,30 @@ describe('documents.saveDraft — concurrent edits', () => {
 			})
 		).resolves.toMatchObject({ id: documentId });
 	});
+
+	it('refuses text uploaded late if a version was saved after it was written', async () => {
+		const caller = createTestCaller(db, USER);
+		const late = async (content: string, base: string, baseVersionId: string | null) =>
+			caller.documents.saveDraft({
+				documentId,
+				content,
+				baseDraftHash: await hash(base),
+				baseVersionId
+			});
+		const v2 = (await caller.documents.versionStatus(documentId)).currentVersionId;
+		await caller.documents.commit({ documentId, message: 'v3' }); // 'after commit'
+		const v3 = (await caller.documents.versionStatus(documentId)).currentVersionId;
+
+		await expect(late('written before v3', '', v2)).rejects.toMatchObject({ code: 'CONFLICT' });
+		await expect(late('older app', '', 'unknown')).rejects.toMatchObject({ code: 'CONFLICT' });
+		// Already in v3: accepted, without leaving a draft behind.
+		await late('after commit', '', v2);
+		expect((await caller.documents.withContent(documentId)).draftContent).toBeNull();
+		// v3 is the draft it was based on, or it was written on v3.
+		await late('goes on from v3', 'after commit', v2);
+		await caller.documents.commit({ documentId, message: 'v4' });
+		await expect(late('on v3', '', v3)).rejects.toMatchObject({ code: 'CONFLICT' });
+		const v4 = (await caller.documents.versionStatus(documentId)).currentVersionId;
+		await expect(late('on v4', '', v4)).resolves.toMatchObject({ id: documentId });
+	});
 });

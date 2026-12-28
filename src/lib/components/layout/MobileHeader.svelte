@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { offlineDb } from '$lib/offline.db';
+	import { signOut } from '$lib/utils/signOut';
 
 	import { resolve } from '$app/paths';
 	let {
@@ -7,16 +7,6 @@
 	}: {
 		user: { name: string; email: string };
 	} = $props();
-
-	async function handleLogout(e: SubmitEvent) {
-		e.preventDefault();
-		try {
-			await offlineDb.delete();
-		} catch {
-			// no-op: ignore errors during offline DB deletion before logout
-		}
-		(e.target as HTMLFormElement).submit();
-	}
 
 	const initials = $derived(
 		user.name
@@ -98,7 +88,7 @@
 						</a>
 					</li>
 					<li>
-						<form method="post" action="/logout" onsubmit={handleLogout}>
+						<form method="post" action="/logout" onsubmit={signOut}>
 							<button
 								type="submit"
 								class="w-full px-4 py-2 text-left font-sans text-sm text-ink transition-colors hover:bg-paper-ui"

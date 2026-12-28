@@ -57,6 +57,8 @@
 	import { trpc } from '$lib/utils/trpc';
 	import { onlineStore } from '$lib/stores/online.svelte';
 	import { offlineDb } from '$lib/offline.db';
+	import { connectivity } from '$lib/stores/connectivity.svelte';
+	import { withTimeout } from '$lib/utils/withTimeout';
 	import { findAnchor, type CommentRange } from '$lib/components/editor/commentsExtension';
 	import {
 		CITATION_STYLE_LABELS,
@@ -85,6 +87,10 @@
 	let content = $state(untrack(() => data.document?.content ?? ''));
 	let lastSavedContent = $state(untrack(() => data.document?.content ?? ''));
 	const isDirty = $derived(content !== lastSavedContent);
+	/** Last text known to be on the server; lastSavedContent may only be in this browser. */
+	let serverContent = untrack(() => data.document?.content ?? '');
+	/** The version under the draft. */
+	let knownVersionId = untrack(() => data.document?.currentVersionId ?? null);
 	// The draft this tab knows is on the server ('' = none). saveDraft sends its
 	// hash so the server can refuse to overwrite a draft another tab or device
 	// saved in between (CONFLICT → the draft conflict modal).
@@ -281,6 +287,7 @@
 		// Reemplazamos el contenido del editor con el del servidor
 		content = draftConflictRemoteContent;
 		lastSavedContent = draftConflictRemoteContent;
+		serverContent = draftConflictRemoteContent;
 		serverDraftBase = draftConflictRemoteContent;
 		draftConflictRemoteContent = null;
 		newerVersion = null;
@@ -851,29 +858,27 @@
 		autoSaveTimer = setTimeout(doSaveDraft, 30_000);
 	}
 
+	const inDraftConflict = () => newerVersion?.type === 'draft';
+
 	async function doSaveDraft() {
 		if (!isDirty) return;
 		// Si hay un conflicto de draft activo, suspendemos el auto-save: guardar ahora
 		// sobreescribiría el borrador remoto en el servidor antes de que el usuario pueda
 		// verlo en el modal de resolución, perdiendo el contenido de la otra sesión.
-		if (newerVersion?.type === 'draft') return;
+		if (inDraftConflict()) return;
 
-		if (!onlineStore.online) {
-			await offlineDb.pendingEdits.add({
-				id: crypto.randomUUID(),
-				documentId: data.document.id,
-				content,
-				savedAt: new Date(),
-				status: 'pending',
-				baseDraftHash: await sha256Hex(serverDraftBase)
-			});
-			lastSavedContent = content;
-			saveStatus = 'offline';
-			return;
-		}
+		const toSave = content;
+		if (!onlineStore.online) return keepInBrowser(toSave);
 
 		saveStatus = 'saving';
-		const toSave = content;
+		if (queuedIds.length > 0) {
+			// First what is waiting in this browser, so the server knows this text follows it.
+			await connectivity.syncAll();
+			await settleQueued();
+			if (inDraftConflict() || writerLostContent !== null) return;
+			if (queuedIds.length > 0) return keepInBrowser(toSave);
+			saveStatus = 'saving';
+		}
 		try {
 			const saved = await trpc.documents.saveDraft.mutate({
 				documentId: data.document.id,
@@ -881,6 +886,7 @@
 				baseDraftHash: await sha256Hex(serverDraftBase)
 			});
 			lastSavedContent = toSave;
+			serverContent = toSave;
 			serverDraftBase = toSave;
 			lastOwnSaveAt = saved.updatedAt;
 			saveStatus = 'saved';
@@ -897,16 +903,7 @@
 					e.message.toLowerCase().includes('networkerror') ||
 					('cause' in e && e.cause instanceof TypeError));
 			if (isNetworkError) {
-				await offlineDb.pendingEdits.add({
-					id: crypto.randomUUID(),
-					documentId: data.document.id,
-					content,
-					savedAt: new Date(),
-					status: 'pending',
-					baseDraftHash: await sha256Hex(serverDraftBase)
-				});
-				lastSavedContent = content;
-				saveStatus = 'offline';
+				await keepInBrowser(toSave);
 				onlineStore.online = false; // align state so subsequent saves go directly to Dexie
 				console.warn(
 					`[offline] save: network error detected — queued to Dexie (doc ${data.document.id})`
@@ -924,36 +921,82 @@
 		}
 	}
 
-	// When reconnecting, update local save status once the global sync has pushed our edits.
-	// The actual push is handled by connectivity.syncAll() in the layout.
-	$effect(() => {
-		if (onlineStore.online && saveStatus === 'offline') {
-			const documentId = data.document?.id;
-			if (!documentId) return;
-			offlineDb.pendingEdits
-				.where({ documentId })
-				.toArray()
-				.then((edits) => {
-					const hasPending = edits.some((e) => e.status === 'pending');
-					const writerLost = edits.find((e) => e.status === 'writer_lost');
-					if (writerLost) {
-						console.warn(`[offline] reconnect: writer_lost detected for doc ${documentId}`);
-						writerLostContent = writerLost.content;
-						saveStatus = 'error';
-					} else if (!hasPending) {
-						// The sync pushed our latest queued edit: that is the server draft now.
-						// If it failed (e.g. a conflict), the base stays and the next save
-						// opens the conflict modal with both versions.
-						const latest = edits.reduce<(typeof edits)[number] | null>(
-							(acc, e) => (!acc || e.savedAt > acc.savedAt ? e : acc),
-							null
-						);
-						if (latest?.status === 'synced') serverDraftBase = lastSavedContent;
-						saveStatus = 'idle';
-					}
-				});
+	// ── Text waiting in this browser ──────────────────────────────────────────────
+	// Edits made offline (or on leaving) are queued in Dexie; connectivity.syncAll(), called
+	// by the app layout, uploads them.
+	const editorId = crypto.randomUUID();
+	/** Queued by this page and not known to be uploaded, oldest first. */
+	let queuedIds = $state.raw<string[]>([]);
+
+	async function queueContent(text: string) {
+		const id = await connectivity.queue({
+			documentId: data.document.id,
+			editorId,
+			content: text,
+			baseDraft: serverDraftBase,
+			baseVersionId: knownVersionId
+		});
+		connectivity.handledByPage.add(id);
+		queuedIds = [...queuedIds, id];
+	}
+
+	async function keepInBrowser(text: string) {
+		await queueContent(text);
+		lastSavedContent = text;
+		saveStatus = 'offline';
+	}
+
+	/** Takes in what happened to the queued edits, once none is waiting. */
+	async function settleQueued() {
+		const ids = queuedIds;
+		if (ids.length === 0) return;
+		const edits = (await offlineDb.pendingEdits.bulkGet(ids)).filter((e) => e !== undefined);
+		if (queuedIds !== ids || edits.some((e) => e.status === 'pending')) return;
+		queuedIds = [];
+		for (const id of ids) connectivity.handledByPage.delete(id);
+
+		const latest = edits.at(-1);
+		if (latest?.status === 'synced') {
+			serverContent = latest.content;
+			serverDraftBase = latest.content;
+			lastOwnSaveAt = latest.draftUpdatedAt ?? lastOwnSaveAt;
+			if (saveStatus === 'offline') saveStatus = 'idle';
+		} else if (latest?.status === 'writer_lost') {
+			writerLostContent = latest.content;
+			saveStatus = 'error';
+		} else {
+			// Refused: the text is only here, so it counts as unsaved again.
+			lastSavedContent = serverContent;
+			saveStatus = 'pending';
+			newerVersion = { type: 'draft', versionNumber: null, committerName: null };
+			handleResolveConflict();
 		}
+	}
+
+	$effect(() => {
+		if (queuedIds.length > 0 && onlineStore.online && connectivity.syncState === 'idle')
+			untrack(settleQueued);
 	});
+
+	/** Edits from an earlier visit may upload just after this page loaded: show that text. */
+	async function showEarlierEdits() {
+		const earlier = await offlineDb.pendingEdits
+			.where({ documentId: data.document.id, status: 'pending' })
+			.primaryKeys();
+		if (earlier.length === 0 || !onlineStore.online) return;
+		const loaded = content;
+		await connectivity.syncAll();
+		const uploaded = (await offlineDb.pendingEdits.bulkGet(earlier))
+			.filter((e) => e?.status === 'synced')
+			.sort((a, b) => Number(a?.draftUpdatedAt) - Number(b?.draftUpdatedAt))
+			.at(-1);
+		if (!uploaded || !canWrite || content !== loaded || isDirty) return;
+		content = uploaded.content;
+		lastSavedContent = uploaded.content;
+		serverContent = uploaded.content;
+		serverDraftBase = uploaded.content;
+		lastOwnSaveAt = uploaded.draftUpdatedAt ?? null;
+	}
 
 	function toggleHistory() {
 		togglePanel('history');
@@ -1391,24 +1434,21 @@
 		nav.cancel();
 		const target = nav.to.url;
 		confirmDialog({
-			title: 'Leave without saving?',
-			message: 'Your latest changes have not been saved to the server yet.',
-			confirmLabel: 'Leave',
+			title: 'Leave this document?',
+			message: 'Your latest changes will be saved as a draft.',
+			confirmLabel: 'Save and leave',
 			cancelLabel: 'Stay'
 		}).then(async (ok) => {
 			if (!ok) {
 				workspaceStore.set(entryWorkspace);
 				return;
 			}
-			// Save to Dexie before leaving so content survives navigation
-			await offlineDb.pendingEdits.add({
-				id: crypto.randomUUID(),
-				documentId: data.document.id,
-				content,
-				savedAt: new Date(),
-				status: 'pending',
-				baseDraftHash: await sha256Hex(serverDraftBase)
-			});
+			// Through the queue, so the text survives even if the upload fails. The wait lets
+			// the next page load it; from here on the layout tells the user if it was refused.
+			await settleQueued();
+			await queueContent(content);
+			for (const id of queuedIds) connectivity.handledByPage.delete(id);
+			if (onlineStore.online) await withTimeout(connectivity.syncAll(), 3_000);
 			leaveConfirmed = true;
 			// target is SvelteKit's own resolved destination (nav.to.url).
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -1434,6 +1474,7 @@
 	});
 
 	onDestroy(() => {
+		for (const id of queuedIds) connectivity.handledByPage.delete(id);
 		if (autoSaveTimer) clearTimeout(autoSaveTimer);
 		if (floatingDebounce) clearTimeout(floatingDebounce);
 		if (versionPollTimer) clearInterval(versionPollTimer);
@@ -1451,6 +1492,7 @@
 			content: content ?? ''
 		});
 
+		void showEarlierEdits();
 		loadDocSubnotes();
 
 		// Restaurar stash si quedó guardado de una sesión de edición anterior (recarga accidental)
@@ -2752,6 +2794,7 @@
 						// restoreVersion already wrote it as the server draft.
 						serverDraftBase = restoredContent;
 						lastSavedContent = restoredContent;
+						serverContent = restoredContent;
 						saveStatus = 'pending';
 						if (autoSaveTimer) clearTimeout(autoSaveTimer);
 						autoSaveTimer = setTimeout(doSaveDraft, 30_000);
@@ -2803,8 +2846,14 @@
 				ondosave={doSaveDraft}
 				oncommitted={() => {
 					lastSavedContent = content;
+					serverContent = content;
 					saveStatus = 'idle';
 					showCommit = false;
+					// If this fails, a later offline edit is at worst taken for a conflict.
+					trpc.documents.versionStatus
+						.query(data.document.id)
+						.then((status) => (knownVersionId = status.currentVersionId))
+						.catch(() => {});
 				}}
 				onclose={() => (showCommit = false)}
 			/>

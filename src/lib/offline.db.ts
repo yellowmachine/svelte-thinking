@@ -11,6 +11,12 @@ export interface PendingEdit {
 	status: PendingEditStatus;
 	/** Hash of the server draft this edit was based on (saveDraft's conflict check). */
 	baseDraftHash?: string;
+	/** Version of the document under that draft. Unset in edits queued by older app versions. */
+	baseVersionId?: string | null;
+	/** The open editor it came from: its later edits include the earlier ones. */
+	editorId?: string;
+	/** The document's updatedAt after the upload. */
+	draftUpdatedAt?: Date;
 	/** Why the sync failed, for the sync log. */
 	failureReason?: string;
 }

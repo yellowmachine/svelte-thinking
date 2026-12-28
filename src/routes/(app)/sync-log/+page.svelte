@@ -1,20 +1,38 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { offlineDb, type PendingEdit } from '$lib/offline.db';
 	import { connectivity } from '$lib/stores/connectivity.svelte';
 	import { onlineStore } from '$lib/stores/online.svelte';
+	import { flash } from '$lib/stores/flash.svelte';
 
 	let edits = $state<PendingEdit[]>([]);
 	let loading = $state(true);
 	let retrying = $state(false);
 
+	/** Title and project of the documents visited in this browser. */
+	const visited = new SvelteMap<string, { title: string; projectId?: string }>();
+
 	async function load() {
-		loading = true;
+		for (const entry of await offlineDb.offlineIndex.where('type').equals('document').toArray())
+			visited.set(entry.url.split('/documents/')[1], entry);
 		edits = await offlineDb.pendingEdits.orderBy('savedAt').reverse().toArray();
 		loading = false;
 	}
 
-	onMount(load);
+	// Also after each sync, which may run while this page is open.
+	$effect(() => {
+		if (connectivity.syncState === 'idle') void load();
+	});
+
+	async function copy(text: string) {
+		try {
+			await navigator.clipboard.writeText(text);
+			flash.set('Copied', 'success');
+		} catch {
+			flash.set('Could not copy the text', 'error');
+		}
+	}
 
 	async function retryAll() {
 		retrying = true;
@@ -42,14 +60,16 @@
 		writer_lost: 'bg-paper-border text-ink-muted'
 	};
 
-	const hasPending = $derived(edits.some((e) => e.status === 'pending' || e.status === 'failed'));
+	const hasPending = $derived(edits.some((e) => e.status === 'pending'));
 </script>
 
 <div class="mx-auto max-w-2xl px-6 py-10">
 	<div class="mb-6 flex items-center justify-between">
 		<div>
 			<h1 class="font-serif text-2xl font-semibold text-ink">Sync log</h1>
-			<p class="mt-1 font-sans text-sm text-ink-muted">Offline edits and their sync status.</p>
+			<p class="mt-1 font-sans text-sm text-ink-muted">
+				Changes kept in this browser and whether they were uploaded.
+			</p>
 		</div>
 		<div class="flex gap-2">
 			{#if hasPending && onlineStore.online}
@@ -58,7 +78,7 @@
 					disabled={retrying || connectivity.syncState === 'syncing'}
 					class="rounded-md bg-accent px-3 py-1.5 font-sans text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-50"
 				>
-					{retrying || connectivity.syncState === 'syncing' ? 'Syncing…' : 'Retry all'}
+					{retrying || connectivity.syncState === 'syncing' ? 'Syncing…' : 'Sync now'}
 				</button>
 			{/if}
 			<button
@@ -71,25 +91,6 @@
 		</div>
 	</div>
 
-	{#if connectivity.syncErrors.length > 0}
-		<div class="mb-4 rounded-lg border border-danger-border bg-danger-bg px-4 py-3">
-			<p class="font-sans text-sm font-medium text-danger">Last sync errors:</p>
-			<ul class="mt-1 space-y-1">
-				{#each connectivity.syncErrors as err, i (i)}
-					<li class="font-sans text-xs text-danger">
-						Document {err.documentId.slice(0, 8)}… — {err.message}
-					</li>
-				{/each}
-			</ul>
-			<button
-				onclick={() => connectivity.clearErrors()}
-				class="mt-2 font-sans text-xs text-danger underline hover:text-danger"
-			>
-				Dismiss
-			</button>
-		</div>
-	{/if}
-
 	{#if loading}
 		<p class="font-sans text-sm text-ink-faint">Loading…</p>
 	{:else if edits.length === 0}
@@ -99,20 +100,41 @@
 	{:else}
 		<div class="overflow-hidden rounded-xl border border-paper-border bg-paper">
 			{#each edits as edit, i (edit.id)}
+				{@const doc = visited.get(edit.documentId)}
 				<div
 					class="flex items-center gap-3 px-4 py-3 {i > 0 ? 'border-t border-paper-border' : ''}"
 				>
 					<div class="min-w-0 flex-1">
-						<p class="font-mono text-xs text-ink-muted">
-							{edit.documentId}
-						</p>
+						{#if doc?.projectId}
+							<a
+								href={resolve('/(app)/projects/[id]/documents/[docId]', {
+									id: doc.projectId,
+									docId: edit.documentId
+								})}
+								class="font-sans text-sm text-ink underline-offset-2 hover:underline"
+							>
+								{doc.title}
+							</a>
+						{:else}
+							<p class="font-mono text-xs text-ink-muted">{edit.documentId}</p>
+						{/if}
 						<p class="mt-0.5 font-sans text-xs text-ink-faint">
 							{new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(
 								edit.savedAt
 							)}
 							· {edit.content.length} chars
 						</p>
+						{#if edit.failureReason && edit.status !== 'synced'}
+							<p class="mt-0.5 font-sans text-xs text-danger">{edit.failureReason}</p>
+						{/if}
 					</div>
+					<button
+						type="button"
+						onclick={() => copy(edit.content)}
+						class="shrink-0 rounded-md border border-paper-border px-2.5 py-1 font-sans text-xs text-ink-muted transition-colors hover:bg-paper-ui"
+					>
+						Copy text
+					</button>
 					<span
 						class="shrink-0 rounded-full px-2.5 py-0.5 font-sans text-xs font-medium {statusStyle[
 							edit.status
