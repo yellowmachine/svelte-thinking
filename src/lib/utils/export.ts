@@ -1,3 +1,10 @@
+import {
+	MERMAID_BLOCK_RE,
+	typstDiagramEmbed,
+	typstMermaidBlock,
+	type PdfDiagrams
+} from './typstDiagrams';
+import { DIAGRAM_LINK_RE } from './wikilinks';
 import { replaceCitations } from './citationSyntax';
 import { escapeTypstText, escapeTypstLine, typstCitation } from './typstEscape';
 export type ExportFormat = 'latex' | 'typst';
@@ -189,21 +196,15 @@ ${bibCmd}
 
 // ─── Typst ────────────────────────────────────────────────────────────────────
 
-/** Diagram document uuid → its source (Mermaid or SVG) already resolved to an SVG string. */
-export type DiagramSvgMap = Map<string, { svg: string; title: string }>;
-
-function mdToTypst(
-	md: string,
-	diagrams?: DiagramSvgMap,
-	citeKeys?: Set<string>
-): { body: string; diagramFiles: Record<string, string> } {
+function mdToTypst(md: string, diagrams?: PdfDiagrams, citeKeys?: Set<string>): string {
 	let t = md.replace(/^---\r?\n[\s\S]*?\n---[ \t]*(\r?\n|$)/, '');
 
 	// Protect fenced code blocks: Typst uses the same ``` syntax, but the text
 	// escaping below must not touch their contents.
 	const codeBlocks: string[] = [];
 	t = t.replace(/^```[^\n]*\n[\s\S]*?^```/gm, (block) => {
-		codeBlocks.push(block);
+		const [, code] = [...block.matchAll(MERMAID_BLOCK_RE)][0] ?? [];
+		codeBlocks.push((code && typstMermaidBlock(code, diagrams)) || block);
 		return `%%CB${codeBlocks.length - 1}%%`;
 	});
 
@@ -229,22 +230,11 @@ function mdToTypst(
 		return `%%CITE${citations.length - 1}%%`;
 	});
 
-	// Diagram embeds [[diagram:uuid|Title]] → an embedded image when the caller
-	// already resolved the Mermaid source to an SVG (see `diagrams`), otherwise
-	// a text placeholder. Either way, protect the result from the generic
-	// wikilink rule below, which would otherwise take the "diagram" prefix
-	// (everything before the first ":") as the title.
+	// Diagram embeds [[diagram:uuid|Title]], protected from the generic wikilink
+	// rule below, which would otherwise take the "diagram" prefix as the title.
 	const diagramPlaceholdersTypst: string[] = [];
-	const diagramFiles: Record<string, string> = {};
-	t = t.replace(/\[\[diagram:([a-f0-9-]{36})\|([^\]]+)\]\]/g, (_m, uuid: string, title: string) => {
-		const resolved = diagrams?.get(uuid);
-		if (resolved) {
-			const filename = `diagram-${uuid.slice(0, 8)}.svg`;
-			diagramFiles[filename] = resolved.svg;
-			diagramPlaceholdersTypst.push(`#figure(image("${filename}"), caption: [${title.trim()}])`);
-		} else {
-			diagramPlaceholdersTypst.push(`#quote(block: true)[Diagrama: ${title.trim()}]`);
-		}
+	t = t.replace(DIAGRAM_LINK_RE, (_m, uuid: string, title: string) => {
+		diagramPlaceholdersTypst.push(typstDiagramEmbed(uuid, title, diagrams));
 		return `%%DIAG${diagramPlaceholdersTypst.length - 1}%%`;
 	});
 
@@ -276,22 +266,22 @@ function mdToTypst(
 	t = t.replace(/%%CITE(\d+)%%/g, (_, i) => citations[parseInt(i)]);
 	t = t.replace(/%%CB(\d+)%%/g, (_, i) => codeBlocks[parseInt(i)]);
 
-	return { body: t, diagramFiles };
+	return t;
 }
 
 export function toTypst(
 	content: string,
 	docTitle: string,
 	refs: RefData[],
-	diagrams?: DiagramSvgMap
-): { typst: string; diagramFiles: Record<string, string> } {
-	const { body, diagramFiles } = mdToTypst(content, diagrams, new Set(refs.map((r) => r.citeKey)));
+	diagrams?: PdfDiagrams
+): string {
+	const body = mdToTypst(content, diagrams, new Set(refs.map((r) => r.citeKey)));
 	const bib = serializeBib(refs);
 	const bibSection = bib.trim() ? `\n#bibliography("refs.bib")\n` : '';
 
 	const escapedTitle = docTitle.replace(/"/g, '\\"');
 
-	const typst = `#set document(title: "${escapedTitle}")
+	return `#set document(title: "${escapedTitle}")
 #set page(paper: "a4", margin: (x: 2.5cm, y: 3cm))
 #set text(font: "New Computer Modern", size: 11pt)
 #set par(justify: true)
@@ -305,6 +295,4 @@ export function toTypst(
 
 ${body.trim()}
 ${bibSection}`;
-
-	return { typst, diagramFiles };
 }
