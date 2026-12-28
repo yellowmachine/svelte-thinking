@@ -8,7 +8,7 @@ import { userProfile } from '$lib/server/db/schemas/users.schema';
 import { user as authUser } from '$lib/server/db/auth.schema';
 import { buildTypstSource, buildBibFile, compileToPdf } from '$lib/server/typst';
 import { markdownToTypst } from '$lib/utils/markdownToTypst';
-import { drawPdfDiagrams } from '$lib/server/pdfDiagrams';
+import { drawDiagrams } from '$lib/server/drawDiagrams';
 import { diagramFiles } from '$lib/utils/typstDiagrams';
 import { reference, projectReference } from '$lib/server/db/schemas/references.schema';
 import type { RefData } from '$lib/utils/export';
@@ -153,7 +153,7 @@ export const GET: RequestHandler = async (event) => {
 	// Convert content to Typst sections
 	const imageRegistry = new Map<string, string>();
 	const citeKeys = new Set(refs.map((r) => r.citeKey));
-	const diagrams = await drawPdfDiagrams(event.locals.withRLS, [
+	const diagrams = await drawDiagrams(event.locals.withRLS, [
 		preamble,
 		...[...chapterData.values()].map((chapter) => chapter.content)
 	]);

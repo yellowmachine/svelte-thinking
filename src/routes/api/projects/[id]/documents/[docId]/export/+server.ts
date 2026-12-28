@@ -5,7 +5,7 @@ import { document, documentVersion } from '$lib/server/db/schemas/documents.sche
 import { reference, projectReference } from '$lib/server/db/schemas/references.schema';
 import { toLatex, toTypst, serializeBib, type RefData } from '$lib/utils/export';
 import { compileToPdf } from '$lib/server/typst';
-import { drawPdfDiagrams } from '$lib/server/pdfDiagrams';
+import { drawDiagrams } from '$lib/server/drawDiagrams';
 import { diagramFiles } from '$lib/utils/typstDiagrams';
 
 export const GET: RequestHandler = async (event) => {
@@ -84,7 +84,7 @@ export const GET: RequestHandler = async (event) => {
 			}
 		});
 	} else {
-		const diagrams = await drawPdfDiagrams(event.locals.withRLS, [docResult.content]);
+		const diagrams = await drawDiagrams(event.locals.withRLS, [docResult.content]);
 		const typ = toTypst(docResult.content, docResult.title, refs, diagrams);
 		const bib = serializeBib(refs);
 		const files = { ...(bib ? { 'refs.bib': bib } : {}), ...diagramFiles(diagrams) };

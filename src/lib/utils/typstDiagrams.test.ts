@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { diagramFiles, mermaidKey, type PdfDiagrams } from './typstDiagrams';
+import { diagramFiles, mermaidKey, type DrawnDiagrams } from './typstDiagrams';
 import { markdownToTypst } from './markdownToTypst';
 import { toTypst } from './export';
 
 const ID = '123e4567-e89b-12d3-a456-426614174000';
 const GONE = '00000000-0000-0000-0000-000000000000';
-const diagrams: PdfDiagrams = new Map([
+const diagrams: DrawnDiagrams = new Map([
 	[ID, { file: 'diagram-1.svg', svg: '<svg/>' }],
 	[mermaidKey('graph TD\n  A --> B'), { file: 'diagram-2.svg', svg: '<svg id="2"/>' }]
 ]);
@@ -29,9 +29,9 @@ graph roto
 describe.each([
 	[
 		'markdownToTypst',
-		(md: string, d?: PdfDiagrams) => markdownToTypst(md, undefined, { diagrams: d })
+		(md: string, d?: DrawnDiagrams) => markdownToTypst(md, undefined, { diagrams: d })
 	],
-	['toTypst', (md: string, d?: PdfDiagrams) => toTypst(md, 'T', [], d)]
+	['toTypst', (md: string, d?: DrawnDiagrams) => toTypst(md, 'T', [], d)]
 ])('diagrams in %s', (_name, convert) => {
 	it('draws embeds and mermaid blocks, and leaves as text what could not be drawn', () => {
 		const out = convert(MD, diagrams);

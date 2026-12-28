@@ -23,10 +23,20 @@ const navLink = (page: Page, name: string) =>
 		.getByRole('link', { name, exact: true })
 		.filter({ visible: true })
 		.first();
-const docUrl = () => readFileSync(DOC_URL_FILE, 'utf-8').trim();
+const projectId = () => readFileSync(DOC_URL_FILE, 'utf-8').trim().split('/')[2];
+
+/** Uno por test: corren a la vez, y en el mismo documento se pisarían. */
+async function newDocument(page: Page, type: string) {
+	const res = await page.request.post('/api/trpc/documents.create', {
+		data: { json: { projectId: projectId(), title: `Update ${crypto.randomUUID()}`, type } },
+		headers: { Origin: 'http://localhost:5175' }
+	});
+	expect(res.ok(), await res.text()).toBe(true);
+	return `/projects/${projectId()}/documents/${(await res.json()).result.data.json.id}`;
+}
 
 async function openDocument(page: Page) {
-	await page.goto(docUrl(), { waitUntil: 'networkidle' });
+	await page.goto(await newDocument(page, 'notes'), { waitUntil: 'networkidle' });
 	await page.locator('.cm-content').click();
 }
 
@@ -77,12 +87,7 @@ test.describe('Versión nueva de la app', () => {
 	});
 
 	test('avisa si falta código que se carga al usarlo', async ({ page }) => {
-		const projectId = docUrl().split('/')[2];
-		const res = await page.request.post('/api/trpc/documents.create', {
-			data: { json: { projectId, title: 'Esquema sin Mermaid', type: 'diagram' } },
-			headers: { Origin: 'http://localhost:5175' }
-		});
-		const { id } = (await res.json()).result.data.json;
+		const url = await newDocument(page, 'diagram');
 
 		// El despliegue se ha llevado el archivo de Mermaid.
 		let missing = 0;
@@ -95,7 +100,7 @@ test.describe('Versión nueva de la app', () => {
 		await page.route('**/_app/version.json', (route) =>
 			route.fulfill({ json: { version: 'new' } })
 		);
-		await page.goto(`/projects/${projectId}/documents/${id}`);
+		await page.goto(url);
 		await expect(notice(page)).toBeVisible({ timeout: 15_000 });
 		expect(missing).toBeGreaterThan(0);
 		await page.screenshot({ path: 'test-results/app-update-notice.png' });
